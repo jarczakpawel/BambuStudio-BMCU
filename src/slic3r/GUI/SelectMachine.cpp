@@ -4986,6 +4986,7 @@ void SelectMachineDialog::update_show_status(MachineObject* obj_)
             }
         }
     }
+    sync_bmcu_print_mapping();
 
     /* multi color external change assist*/
     bool is_support_mutile_color = obj_->is_support_ext_change_assist_old || obj_->is_support_ext_change_assist;

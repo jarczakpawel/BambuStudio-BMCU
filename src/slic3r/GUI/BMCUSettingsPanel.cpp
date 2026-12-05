@@ -1741,10 +1741,12 @@ void BMCUSettingsPanel::RunMotionTest(int stage)
     }
     m_status->SetLabel(_L("Preparing and sending BMCU-EXT test to the printer..."));
     const wxString test_dir = wxStandardPaths::Get().GetUserLocalDataDir() + "/bmcu-ext-tests";
+    const std::string archive_error = _L("BMCU-EXT 3MF archive generation failed.").ToStdString();
+    const std::string directory_error = _L("Cannot create BMCU-EXT test directory or temporary file.").ToStdString();
     std::thread([weak, this, agent, serial, lan_mode, ip, password, folder, ssl_ftp, ssl_mqtt,
                  gcode, model_id, nozzle_diameter, nozzle_index, nozzle_diameters, nozzle_type,
                  extruder_types, nozzle_volume_types, nozzle_volume_type, test_dir,
-                 test_material, test_color, project_settings] {
+                 test_material, test_color, project_settings, archive_error, directory_error] {
         const bool directory_ready = wxDirExists(test_dir) ||
             wxFileName::Mkdir(test_dir, wxS_DIR_DEFAULT, wxPATH_MKDIR_FULL);
         const wxString filename = directory_ready ? wxFileName::CreateTempFileName(test_dir + "/test-") : wxString();
@@ -1753,8 +1755,7 @@ void BMCUSettingsPanel::RunMotionTest(int stage)
         const wxString config_archive = filename + ".config.3mf";
         bool sent = false;
         int result = -1;
-        std::string details = directory_ready && !filename.empty()
-            ? "BMCU-EXT 3MF archive generation failed." : "Cannot create BMCU-EXT test directory or temporary file.";
+        std::string details = directory_ready && !filename.empty() ? archive_error : directory_error;
         if (directory_ready && !filename.empty() &&
             write_bmcu_test_archive(archive, gcode, model_id, nozzle_diameter, nozzle_index,
                 nozzle_diameters, nozzle_type, extruder_types, nozzle_volume_types, nozzle_volume_type,

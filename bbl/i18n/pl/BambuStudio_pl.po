@@ -26755,3 +26755,9 @@ msgstr "BMCU-EXT: Nieprawidłowy profil wybranego kanału."
 
 msgid "BMCU-EXT: unsupported material, color or temperature for T"
 msgstr "BMCU-EXT: Nieobsługiwany materiał, kolor lub temperatura dla T"
+
+msgid "BMCU-EXT 3MF archive generation failed."
+msgstr "Nie udało się wygenerować archiwum 3MF dla testu BMCU-EXT."
+
+msgid "Cannot create BMCU-EXT test directory or temporary file."
+msgstr "Nie można utworzyć katalogu ani pliku tymczasowego testu BMCU-EXT."

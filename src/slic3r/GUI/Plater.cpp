@@ -5205,7 +5205,8 @@ void Sidebar::init_filament_combo(PlaterPresetComboBox **combo, const int filame
             return channel.tool == tool;
         });
         const bool show = wxGetApp().getDeviceManager() && wxGetApp().getAgent() &&
-            !channels.empty() && tool >= 0;
+            !channels.empty() && tool >= 0 &&
+            (current != channels.end() || !BMCUSettingsPanel::MatchesNativeAms(tool));
         if (ext_btn->IsShown() != show) {
             ext_btn->Show(show);
             ext_btn->GetParent()->Layout();
@@ -20919,6 +20920,7 @@ void Plater::priv::on_filament_color_changed(wxCommandEvent &event)
     }
 
     sidebar->update_mixed_filament_list();
+    BMCUSettingsPanel::SyncProjectFilament(modify_id);
 }
 
 void Plater::priv::install_network_plugin(wxCommandEvent &event)
@@ -29891,6 +29893,7 @@ bool Plater::on_filament_change(size_t filament_idx)
             }
         }
     }
+    BMCUSettingsPanel::SyncProjectFilament(static_cast<int>(filament_idx));
     return true;
 }
 

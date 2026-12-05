@@ -38,6 +38,7 @@
 #include <wx/wupdlock.h>
 
 #include "GUI_App.hpp"
+#include "BMCUSettingsPanel.hpp"
 #include "GUI_ObjectList.hpp"
 #include "Plater.hpp"
 #include "MainFrame.hpp"
@@ -8031,6 +8032,12 @@ void Tab::save_preset(std::string name /*= ""*/, bool detach, bool save_to_proje
     // update preset comboboxes in DiffPresetDlg (skip if never opened)
     if (wxGetApp().mainframe->m_diff_dialog)
         wxGetApp().mainframe->m_diff_dialog->update_presets(m_type);
+    if (m_type == Preset::TYPE_FILAMENT && wxGetApp().plater()) {
+        const auto& active = wxGetApp().preset_bundle->filament_presets;
+        for (size_t tool = 0; tool < active.size() && tool < 16; ++tool)
+            if (active[tool] == new_preset->name)
+                BMCUSettingsPanel::SyncProjectFilament(static_cast<int>(tool));
+    }
 }
 
 // Called for a currently selected preset.
