@@ -56,6 +56,14 @@ jobs:
         shell: pwsh
 
 
+      - name: Use CMake 3.31.10
+        if: inputs.os == 'ubuntu-26.04' || startsWith(inputs.os, 'macos-')
+        shell: bash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/bambustudio-cmake"
+          "$RUNNER_TEMP/bambustudio-cmake/bin/python" -m pip install --disable-pip-version-check cmake==3.31.10
+          echo "$RUNNER_TEMP/bambustudio-cmake/bin" >> "$GITHUB_PATH"
+
       # Build Dependencies
       - name: Build on Windows
         if: inputs.os == 'windows-latest'
@@ -72,12 +80,11 @@ jobs:
       - name: pack deps on Windows
         if: inputs.os == 'windows-latest'
         working-directory: ${{ github.workspace }}
-        run: Compress-Archive -Path "${{ github.workspace }}\deps\build\BambuStudio_dep\*" -DestinationPath "${{ github.workspace }}\deps\build\BambuStudio_dep_win64_${{ env.date }}_vs2022.zip"
+        run: Compress-Archive -Path "${{ github.workspace }}\deps\build\BambuStudio_dep\*" -DestinationPath "${{ github.workspace }}\deps\build\BambuStudio_dep_win64_${{ env.date }}_vs2026.zip"
         shell: pwsh
 
-      # Windows on ARM64/ARM64EC. The windows-11-arm runner ships Visual
-      # Studio 2022 (v17), not 2026, so the generator differs from the x64 job
-      # above. All per-dep arch handling lives in deps/*.cmake and is selected
+      # Windows on ARM64/ARM64EC. The windows-11-arm runner uses Visual
+      # Studio 2026 (v18). All per-dep arch handling lives in deps/*.cmake and is selected
       # automatically from the -A platform (arm64ec = native ARM64 code with
       # the x64-compatible ABI, which is what lets the app load the x64-only
       # Bambu network plugin in-process).
@@ -91,14 +98,14 @@ jobs:
             mkdir ${{ github.workspace }}\deps\build\BambuStudio_dep
             cd "${{ github.workspace }}\deps\build"
             $platform = "${{ inputs.arch }}" -eq "arm64ec" ? "ARM64EC" : "ARM64"
-            cmake ../ -G "Visual Studio 17 2022" -A $platform -DDESTDIR="./BambuStudio_dep" -DCMAKE_BUILD_TYPE=Release -DDEP_DEBUG=OFF
+            cmake ../ -G "Visual Studio 18 2026" -A $platform -DDESTDIR="./BambuStudio_dep" -DCMAKE_BUILD_TYPE=Release -DDEP_DEBUG=OFF
             msbuild /m ALL_BUILD.vcxproj
         shell: pwsh
 
       - name: pack deps on Windows ARM64/ARM64EC
         if: inputs.os == 'windows-11-arm'
         working-directory: ${{ github.workspace }}
-        run: Compress-Archive -Path "${{ github.workspace }}\deps\build\BambuStudio_dep\*" -DestinationPath "${{ github.workspace }}\deps\build\BambuStudio_dep_win-${{ inputs.arch }}_${{ env.date }}_vs2022.zip"
+        run: Compress-Archive -Path "${{ github.workspace }}\deps\build\BambuStudio_dep\*" -DestinationPath "${{ github.workspace }}\deps\build\BambuStudio_dep_win-${{ inputs.arch }}_${{ env.date }}_vs2026.zip"
         shell: pwsh
           
       - name: Fix python install error on mac
@@ -123,12 +130,6 @@ jobs:
         run: |
             brew install automake texinfo nasm yasm x264
             brew uninstall --ignore-dependencies zstd
-            brew unlink cmake || true
-            brew tap-new $USER/old-cmake
-            brew extract --version=3.31.0 cmake $USER/old-cmake
-            brew install $USER/old-cmake/cmake@3.31.0
-            brew link --overwrite cmake@3.31.0
-            brew pin cmake@3.31.0
             ./BuildMac.sh -d -x -a x86_64 -t 10.15 -1
             for arch in x86_64; do
                 (cd "${{ github.workspace }}/deps/build/${arch}" && \
@@ -142,12 +143,6 @@ jobs:
         run: |
             brew install automake texinfo nasm yasm x264
             brew uninstall --ignore-dependencies zstd
-            brew unlink cmake || true
-            brew tap-new $USER/old-cmake
-            brew extract --version=3.31.0 cmake $USER/old-cmake
-            brew install $USER/old-cmake/cmake@3.31.0
-            brew link --overwrite cmake@3.31.0
-            brew pin cmake@3.31.0
             ./BuildMac.sh -d -x -a universal -t 10.15 -1
             for arch in arm64 x86_64; do
                 (cd "${{ github.workspace }}/deps/build/${arch}" && \
