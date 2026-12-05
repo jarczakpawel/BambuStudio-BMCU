@@ -26464,3 +26464,450 @@ msgstr ""
 
 #~ msgid "⌥+Left mouse button"
 #~ msgstr "⌥+Vänster musknapp"
+
+msgid "\nFirst LOAD: %s, %d C (project filament)."
+msgstr "\nFörsta LOAD: %s, %d °C (projektfilament)."
+
+msgid "\nSecond LOAD: %s, %d C (project filament)."
+msgstr "\nAndra laddningen: %s, %d °C (projektfilament)."
+
+msgid "Additional filament feed: 2 mm when purging is needed."
+msgstr "Ytterligare 2 mm filament matas vid behov av rensning."
+
+msgid "Additional filament feed: 5 mm when purging is needed."
+msgstr "Ytterligare 5 mm filament matas vid behov av rensning."
+
+msgid "Additional filament feed: 6 mm when purging is needed."
+msgstr "Ytterligare 6 mm filament matas vid behov av rensning."
+
+msgid "Assign each tested channel to a project filament with a valid nozzle temperature."
+msgstr "Tilldela varje testad kanal ett projektfilament med giltig munstyckstemperatur."
+
+msgid "Assign this project filament to a BMCU-EXT channel"
+msgstr "Tilldela detta projektfilament till en BMCU-EXT-kanal"
+
+msgid "BMCU control"
+msgstr "BMCU-styrning"
+
+msgid "BMCU macro catalog"
+msgstr "BMCU-makrokatalog"
+
+msgid "BMCU macro help"
+msgstr "Hjälp för BMCU-makron"
+
+msgid "BMCU unit number (0-3)."
+msgstr "BMCU-enhetsnummer (0-3)."
+
+msgid "BMCU-EXT 3MF archive generation failed."
+msgstr "Kunde inte skapa 3MF-arkivet för BMCU-EXT-testet."
+
+msgid "BMCU-EXT Split cannot be safely activated: M1004 S4 F0-F3 also controls extension fans. Disable Split until a separate verified control command and compatible firmware are available."
+msgstr "BMCU-EXT Split kan inte aktiveras säkert: M1004 S4 F0-F3 styr även expansionsfläktar. Inaktivera Split tills ett separat kommando och kompatibel firmware har verifierats."
+
+msgid "BMCU-EXT print mapping supports one plate at a time. Select a single plate before sending."
+msgstr "BMCU-EXT:s utskriftsmappning stöder en platta i taget. Välj en enda platta innan du skickar."
+
+msgid "BMCU-EXT requires saved LOAD and UNLOAD macros for every used unit."
+msgstr "BMCU-EXT kräver sparade LOAD- och UNLOAD-makron för varje enhet som används."
+
+msgid "BMCU-EXT settings are stored per printer. M1004 uses signed Bambu Network."
+msgstr "BMCU-EXT-inställningar sparas per skrivare. M1004 använder signerad Bambu Network-kommunikation."
+
+msgid "BMCU-EXT settings changed after slicing. Slice the plate again before printing."
+msgstr "BMCU-EXT-inställningarna ändrades efter skivningen. Skiva om före utskrift."
+
+msgid "BMCU-EXT settings saved."
+msgstr "BMCU-EXT-inställningar sparade."
+
+msgid "BMCU-EXT test has invalid numeric formatting or unsupported macro placeholders."
+msgstr "BMCU-EXT-testet har ogiltigt talformat eller makrovariabler som inte stöds."
+
+msgid "BMCU-EXT test paused: printer nozzle settings do not match the slicing file (0500-803C)."
+msgstr "BMCU-EXT-test pausat: munstycksinställningarna matchar inte den skivade filen (0500-803C)."
+
+msgid "BMCU-EXT test stopped by printer: "
+msgstr "BMCU-EXT-testet stoppades av skrivaren: "
+
+msgid "BMCU-EXT test upload/start failed: "
+msgstr "Misslyckades att ladda upp eller starta BMCU-EXT-testet: "
+
+msgid "BMCU-EXT units saved for this printer. Filament profiles use Bambu Network."
+msgstr "BMCU-EXT-enheter sparade för skrivaren. Filamentprofiler använder Bambu Network."
+
+msgid "BMCU-EXT: Configure and save the selected channel before printing."
+msgstr "BMCU-EXT: konfigurera och spara vald kanal före utskrift."
+
+msgid "BMCU-EXT: Invalid selected channel profile."
+msgstr "BMCU-EXT: ogiltig profil för vald kanal."
+
+msgid "BMCU-EXT: Invalid temperature range on the selected channel."
+msgstr "BMCU-EXT: ogiltigt temperaturområde för vald kanal."
+
+msgid "BMCU-EXT: unsupported material, color or temperature for T"
+msgstr "BMCU-EXT: material, färg eller temperatur stöds inte för T"
+
+msgid "Bambu Network did not accept M1004. Profile saved locally."
+msgstr "Bambu Network accepterade inte M1004. Profil sparad lokalt."
+
+msgid "Bundled revision %d is newer than GitHub revision %d."
+msgstr "Inbyggd revision %d är nyare än GitHub-revision %d."
+
+msgid "Cannot assign this filament to the selected BMCU-EXT channel."
+msgstr "Detta filament kan inte tilldelas den valda BMCU-EXT-kanalen."
+
+msgid "Cannot create BMCU-EXT test directory or temporary file."
+msgstr "Kunde inte skapa testmapp eller tillfällig fil för BMCU-EXT."
+
+msgid "Cannot read the installed nozzle diameter. Reconnect the printer before testing."
+msgstr "Kan inte läsa installerad munstycksdiameter. Anslut skrivaren igen före test."
+
+msgid "Cannot start macro download."
+msgstr "Kan inte starta nedladdningen."
+
+msgid "Cannot start online catalog check."
+msgstr "Kan inte starta onlinekontrollen."
+
+msgid "Change filament material and color in Prepare."
+msgstr "Ändra filamentmaterial och färg under Förbered."
+
+msgid "Channel"
+msgstr "Kanal"
+
+msgid "Channel number (0-3)."
+msgstr "Kanalnummer (0-3)."
+
+msgid "Channels 1-4"
+msgstr "Kanaler 1-4"
+
+msgid "Checking online catalog..."
+msgstr "Kontrollerar onlinekatalogen..."
+
+msgid "Choose Use to insert both macros into the editor."
+msgstr "Välj Använd för att lägga in båda makrona i redigeraren."
+
+msgid "Choose color"
+msgstr "Välj färg"
+
+msgid "Command submitted to printer; BMCU confirmation unavailable."
+msgstr "Kommandot skickat till skrivaren; ingen bekräftelse från BMCU."
+
+msgid "Could not send signed BMCU-EXT command."
+msgstr "Det signerade BMCU-EXT-kommandot kunde inte skickas."
+
+msgid "Custom LOAD/UNLOAD macros are active."
+msgstr "Anpassade LOAD/UNLOAD-makron är aktiva."
+
+msgid "Custom macros saved for this printer and BMCU unit."
+msgstr "Egna makron sparade för den här skrivaren och BMCU-enheten."
+
+msgid "DM Load"
+msgstr "DM-laddning"
+
+msgid "Download GitHub macros"
+msgstr "Hämta makron från GitHub"
+
+msgid "Download ready-made macros from GitHub"
+msgstr "Hämta färdiga makron från GitHub"
+
+msgid "Downloading selected macro..."
+msgstr "Hämtar valt makro..."
+
+msgid "Dynamic values"
+msgstr "Dynamiska värden"
+
+msgid "Enable a unit and select a channel"
+msgstr "Aktivera en enhet och välj en kanal"
+
+msgid "Enable unit"
+msgstr "Aktivera enhet"
+
+msgid "Extrusion and purging"
+msgstr "Extrudering och rensning"
+
+msgid "Fast purging pulse length (mm)."
+msgstr "Snabb rensningspuls (mm)."
+
+msgid "Faster initial filament feed on X1E (mm)."
+msgstr "Snabbare del av inledande matning på X1E (mm)."
+
+msgid "Filament retraction (mm)"
+msgstr "Filamentindragning (mm)"
+
+msgid "Filament tests"
+msgstr "Filamenttester"
+
+msgid "First channel"
+msgstr "Första kanalen"
+
+msgid "First nozzle purging segment (mm)."
+msgstr "Första delen av munstycksrensningen (mm)."
+
+msgid "First retraction stage - removes filament from the toolhead."
+msgstr "Första återdragningssteget - drar ut filamentet ur skrivhuvudet."
+
+msgid "Full Retract"
+msgstr "Full tillbakadragning"
+
+msgid "GitHub macro catalog updated."
+msgstr "GitHubs makrokatalog uppdaterad."
+
+msgid "GitHub macros"
+msgstr "GitHub-makron"
+
+msgid "GitHub revision %d."
+msgstr "GitHub-revision %d."
+
+msgid "Hardware tested"
+msgstr "Testat på hårdvara"
+
+msgid "Initial filament feed length (mm)."
+msgstr "Längd för inledande filamentmatning (mm)."
+
+msgid "Invalid BMCU-EXT filament profile."
+msgstr "Ogiltig BMCU-EXT-filamentprofil."
+
+msgid "Invalid filament material, color or temperature range."
+msgstr "Ogiltigt filamentmaterial, ogiltig färg eller ogiltigt temperaturintervall."
+
+msgid "LOAD -> UNLOAD"
+msgstr "LOAD -> UNLOAD"
+
+msgid "LOAD -> UNLOAD -> LOAD -> UNLOAD"
+msgstr "LOAD -> UNLOAD -> LOAD -> UNLOAD"
+
+msgid "LOAD / UNLOAD macros"
+msgstr "LOAD-/UNLOAD-makron"
+
+msgid "Loads and retracts the selected filament. Check whether the saved retraction distance is correct."
+msgstr "Laddar och drar tillbaka valt filament. Kontrollera sparad återdragningslängd."
+
+msgid "Loads and unloads the first channel, then loads and unloads the second channel."
+msgstr "Laddar och matar ut filament från första kanalen och sedan den andra."
+
+msgid "Local macro catalog is missing or invalid."
+msgstr "Lokal makrokatalog saknas eller är ogiltig."
+
+msgid "Macro download failed."
+msgstr "Nedladdning av makro misslyckades."
+
+msgid "Macros loaded into editor. Save macros to apply."
+msgstr "Makron inlästa i redigeraren. Spara dem för att använda dem."
+
+msgid "Macros not available - to be developed."
+msgstr "Makron saknas - ska utvecklas."
+
+msgid "Material"
+msgstr "Material"
+
+msgid "Missing"
+msgstr "Saknas"
+
+msgid "Missing BMCU-EXT configuration."
+msgstr "BMCU-EXT-konfiguration saknas."
+
+msgid "Newer BMCU-EXT profile is queued; outdated update skipped."
+msgstr "En nyare BMCU-EXT-profil väntar; inaktuell uppdatering hoppades över."
+
+msgid "Newer bundled macros"
+msgstr "Nyare inbyggda makron"
+
+msgid "Not assigned"
+msgstr "Inte tilldelad"
+
+msgid "Nozzle number."
+msgstr "Munstycksnummer."
+
+msgid "Nozzle temperature (C)."
+msgstr "Munstyckstemperatur (°C)."
+
+msgid "Nozzle temperature comes from the assigned project filament (initial layer)."
+msgstr "Munstyckstemperaturen hämtas från tilldelat projektfilament (första lagret)."
+
+msgid "ON_USE status - filament loaded, printing in this state."
+msgstr "Filament laddat, status under utskrift."
+
+msgid "Online catalog not checked."
+msgstr "Onlinekatalogen har inte kontrollerats."
+
+msgid "Online catalog unavailable or invalid."
+msgstr "Onlinekatalogen är inte tillgänglig eller är ogiltig."
+
+msgid "Online macro is missing or invalid."
+msgstr "Online-makro saknas eller är ogiltigt."
+
+msgid "Outdated macros were upgraded to the current bundled version."
+msgstr "Föråldrade makron uppdaterades till den aktuella inbyggda versionen."
+
+msgid "Prepared"
+msgstr "Förberett"
+
+msgid "Preparing and sending BMCU-EXT test to the printer..."
+msgstr "Förbereder och skickar BMCU-EXT-test till skrivaren..."
+
+msgid "Printer did not confirm the BMCU-EXT test outcome within five minutes."
+msgstr "Skrivaren bekräftade inte resultatet av BMCU-EXT-testet inom fem minuter."
+
+msgid "Printer reports BMCU-EXT test finished. Check the filament position."
+msgstr "Skrivaren rapporterar att BMCU-EXT-testet är klart. Kontrollera filamentets position."
+
+msgid "Profile submitted to printer; BMCU acknowledgement unavailable."
+msgstr "Profil skickad till skrivaren; BMCU-bekräftelse saknas."
+
+msgid "Project filament"
+msgstr "Projektfilament"
+
+msgid "Retraction distance (mm) - set in this panel."
+msgstr "Återdragningsavstånd (mm) - ställs in i denna panel."
+
+msgid "Retraction settings will be saved when the test starts."
+msgstr "Återdragningsinställningarna sparas när testet startar."
+
+msgid "Retracts filament."
+msgstr "Drar tillbaka filamentet."
+
+msgid "Run test 1"
+msgstr "Starta test 1"
+
+msgid "Run test 2"
+msgstr "Starta test 2"
+
+msgid "Save LOAD and UNLOAD macros before running a test."
+msgstr "Spara LOAD- och UNLOAD-makron innan du startar ett test."
+
+msgid "Save and send"
+msgstr "Spara och skicka"
+
+msgid "Save macros"
+msgstr "Spara makron"
+
+msgid "Save settings"
+msgstr "Spara inställningar"
+
+msgid "Saved locally. Sending M1004 to selected printer..."
+msgstr "Sparat lokalt. Skickar M1004 till vald skrivare..."
+
+msgid "Second channel"
+msgstr "Andra kanalen"
+
+msgid "Second nozzle purging segment (mm)."
+msgstr "Andra delen av munstycksrensningen (mm)."
+
+msgid "Select a Bambu Lab printer to configure BMCU-EXT."
+msgstr "Välj en Bambu Lab-skrivare för att konfigurera BMCU-EXT."
+
+msgid "Select a Bambu printer to configure BMCU-EXT."
+msgstr "Välj en Bambu-skrivare för att konfigurera BMCU-EXT."
+
+msgid "Select a channel above"
+msgstr "Välj en kanal ovan"
+
+msgid "Select a connected Bambu printer first."
+msgstr "Välj först en ansluten Bambu-skrivare."
+
+msgid "Select a printer preset matching the connected printer before testing."
+msgstr "Välj en skrivarprofil som matchar den anslutna skrivaren före testet."
+
+msgid "Selected filament channel"
+msgstr "Vald filamentkanal"
+
+msgid "Sending BMCU-EXT print configuration..."
+msgstr "Skickar BMCU-EXT-utskriftskonfiguration..."
+
+msgid "Signed M1004 submitted through Bambu Network. MCU confirmation unavailable."
+msgstr "Signerat M1004 skickat via Bambu Network. MCU-bekräftelse saknas."
+
+msgid "Slow purging pulse length (mm)."
+msgstr "Långsam rensningspuls (mm)."
+
+msgid "Slower final filament feed on X1E (mm)."
+msgstr "Långsammare avslutande del av matning på X1E (mm)."
+
+msgid "Split Filament (experimental)"
+msgstr "Split Filament (experimentell)"
+
+msgid "Split Filament cannot be enabled: M1004 S4 F0-F3 controls expansion fans."
+msgstr "Split Filament kan inte aktiveras: M1004 S4 F0-F3 styr expansionsfläktarna."
+
+msgid "Starting BMCU-EXT test on printer..."
+msgstr "Startar BMCU-EXT-test på skrivaren..."
+
+msgid "Starts feeding filament."
+msgstr "Startar matning av filament."
+
+msgid "Stops the feeder."
+msgstr "Stoppar mataren."
+
+msgid "T%d is already assigned to another BMCU-EXT channel."
+msgstr "T%d är redan tilldelat en annan BMCU-EXT-kanal."
+
+msgid "Target nozzle"
+msgstr "Målmunstycke"
+
+msgid "Test 1 - Retraction distance"
+msgstr "Test 1 - Återdragningslängd"
+
+msgid "Test 2 - Filament change"
+msgstr "Test 2 - Filamentbyte"
+
+msgid "Test 3MF uploaded. Printer acceptance and execution are not yet confirmed."
+msgstr "Test-3MF uppladdad. Skrivarens godkännande och körning är ännu inte bekräftade."
+
+msgid "The BMCU-EXT channel material does not match the project filament. Update the channel in Prepare or Device before printing."
+msgstr "Materialet i BMCU-EXT-kanalen matchar inte projektfilamentet. Uppdatera kanalen i Förbered eller Enhet före utskrift."
+
+msgid "The BMCU-EXT channel nozzle does not match the project filament nozzle. Assign the left or right nozzle in BMCU-EXT and match it in the slicer before printing."
+msgstr "Munstycket för BMCU-EXT-kanalen stämmer inte med projektfilamentets munstycke. Välj vänster eller höger munstycke i BMCU-EXT och matcha det i slicern före utskrift."
+
+msgid "The installed nozzle diameter differs from the active printer preset."
+msgstr "Installerad munstycksdiameter skiljer sig från aktiv skrivarprofil."
+
+msgid "The printer must be idle or finished before starting a BMCU-EXT test."
+msgstr "Skrivaren måste vara inaktiv eller färdig innan BMCU-EXT-testet startas."
+
+msgid "The printer will heat the nozzle and physically move filament. Verify the filament path, then start test %d?"
+msgstr "Skrivaren kommer att värma munstycket och fysiskt flytta filament. Verifiera glödtrådens sökväg och starta sedan testet %d?"
+
+msgid "The selected BMCU-EXT channel is no longer available."
+msgstr "Vald BMCU-EXT-kanal är inte längre tillgänglig."
+
+msgid "The test moves filament in the BMCU feeder only. The printer will not heat, cut or extrude. Verify that the filament is not held by the toolhead, then start test %d?"
+msgstr "Testet flyttar filament endast i BMCU-mataren. Skrivaren värmer, skär eller extruderar inte. Kontrollera att filamentet inte hålls fast i skrivarhuvudet och starta test %d."
+
+msgid "The test requires a supported Bambu printer and an enabled BMCU unit."
+msgstr "Testet kräver en kompatibel Bambu-skrivare och en aktiverad BMCU-enhet."
+
+msgid "Unable to export the printer configuration for the BMCU-EXT test."
+msgstr "Kunde inte exportera skrivarens konfiguration för BMCU-EXT-testet."
+
+msgid "Unable to read nozzle and extruder settings from the printer preset."
+msgstr "Kunde inte läsa munstycks- och extruderinställningarna från skrivarprofilen."
+
+msgid "Unavailable"
+msgstr "Inte tillgänglig"
+
+msgid "Unit settings"
+msgstr "Enhetsinställningar"
+
+msgid "Unverified"
+msgstr "Inte verifierad"
+
+msgid "Uploading BMCU-EXT test: %d%%"
+msgstr "Laddar upp BMCU-EXT-test: %d%%"
+
+msgid "Use LOAD and UNLOAD"
+msgstr "Använd LOAD och UNLOAD"
+
+msgid "Verification"
+msgstr "Verifiering"
+
+msgid "Verified"
+msgstr "Verifierad"
+
+msgid "Wait after retraction (s) - set in this panel."
+msgstr "Väntetid efter återdragning (s) - ställs in i denna panel."
+
+msgid "Wait for retraction (s)"
+msgstr "Vänta på indragning (er)"
+
+msgid "Waiting for printer communication..."
+msgstr "Väntar på kommunikation med skrivaren..."

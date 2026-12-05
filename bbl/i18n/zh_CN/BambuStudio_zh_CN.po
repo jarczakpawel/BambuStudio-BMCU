@@ -30808,3 +30808,447 @@ msgstr ""
 
 #~ msgid "Start the application"
 #~ msgstr "启动应用程序"
+
+msgid "\nFirst LOAD: %s, %d C (project filament)."
+msgstr "\n第一次加载：%s，%d °C（项目耗材）。"
+
+msgid "\nSecond LOAD: %s, %d C (project filament)."
+msgstr "\n第二次加载：%s，%d °C（项目耗材）。"
+
+msgid "Additional filament feed: 2 mm when purging is needed."
+msgstr "需要清料时额外送入 2 毫米耗材。"
+
+msgid "Additional filament feed: 5 mm when purging is needed."
+msgstr "需要清料时额外送入 5 毫米耗材。"
+
+msgid "Additional filament feed: 6 mm when purging is needed."
+msgstr "需要清料时额外送入 6 毫米耗材。"
+
+msgid "Assign each tested channel to a project filament with a valid nozzle temperature."
+msgstr "为每个测试通道分配项目中的耗材，并确保喷嘴温度有效。"
+
+msgid "Assign this project filament to a BMCU-EXT channel"
+msgstr "将此项目耗材分配给 BMCU-EXT 通道"
+
+msgid "BMCU control"
+msgstr "BMCU 控制"
+
+msgid "BMCU macro catalog"
+msgstr "BMCU 宏目录"
+
+msgid "BMCU macro help"
+msgstr "BMCU 宏帮助"
+
+msgid "BMCU unit number (0-3)."
+msgstr "BMCU 单元编号（0-3）。"
+
+msgid "BMCU-EXT 3MF archive generation failed."
+msgstr "无法生成 BMCU-EXT 测试所需的 3MF 文件。"
+
+msgid "BMCU-EXT Split cannot be safely activated: M1004 S4 F0-F3 also controls extension fans. Disable Split until a separate verified control command and compatible firmware are available."
+msgstr "无法安全启用 BMCU-EXT Split：M1004 S4 F0-F3 也会控制扩展风扇。请禁用 Split，直到独立控制命令和兼容固件通过验证。"
+
+msgid "BMCU-EXT print mapping supports one plate at a time. Select a single plate before sending."
+msgstr "BMCU-EXT 打印映射一次仅支持一个打印盘。发送前请选择单个打印盘。"
+
+msgid "BMCU-EXT requires saved LOAD and UNLOAD macros for every used unit."
+msgstr "每个使用中的 BMCU-EXT 单元都需要保存 LOAD 和 UNLOAD 宏。"
+
+msgid "BMCU-EXT settings are stored per printer. M1004 uses signed Bambu Network."
+msgstr "BMCU-EXT 设置按打印机分别保存。M1004 使用签名的 Bambu Network 通信。"
+
+msgid "BMCU-EXT settings changed after slicing. Slice the plate again before printing."
+msgstr "切片后 BMCU-EXT 设置已更改。请重新切片再打印。"
+
+msgid "BMCU-EXT settings saved."
+msgstr "BMCU-EXT 设置已保存。"
+
+msgid "BMCU-EXT test has invalid numeric formatting or unsupported macro placeholders."
+msgstr "BMCU-EXT 测试包含无效数字格式或不支持的宏变量。"
+
+msgid "BMCU-EXT test paused: printer nozzle settings do not match the slicing file (0500-803C)."
+msgstr "BMCU-EXT 测试已暂停：喷嘴设置与切片文件不匹配（0500-803C）。"
+
+msgid "BMCU-EXT test stopped by printer: "
+msgstr "打印机停止了 BMCU-EXT 测试："
+
+msgid "BMCU-EXT test upload/start failed: "
+msgstr "上传或启动 BMCU-EXT 测试失败："
+
+msgid "BMCU-EXT units saved for this printer. Filament profiles use Bambu Network."
+msgstr "已为此打印机保存 BMCU-EXT 单元。耗材配置使用 Bambu Network。"
+
+msgid "BMCU-EXT: Configure and save the selected channel before printing."
+msgstr "BMCU-EXT：打印前请配置并保存选定通道。"
+
+msgid "BMCU-EXT: Invalid selected channel profile."
+msgstr "BMCU-EXT：选定通道的配置文件无效。"
+
+msgid "BMCU-EXT: Invalid temperature range on the selected channel."
+msgstr "BMCU-EXT：选定通道的温度范围无效。"
+
+msgid "BMCU-EXT: unsupported material, color or temperature for T"
+msgstr "BMCU-EXT：T 所用的材料、颜色或温度不受支持"
+
+msgid "Bambu Network did not accept M1004. Profile saved locally."
+msgstr "Bambu Network 未接受 M1004。配置文件已保存在本地。"
+
+msgid "Bundled revision %d is newer than GitHub revision %d."
+msgstr "内置修订版 %d 比 GitHub 修订版 %d 更新。"
+
+msgid "Cannot assign this filament to the selected BMCU-EXT channel."
+msgstr "无法将此耗材分配给所选 BMCU-EXT 通道。"
+
+msgid "Cannot create BMCU-EXT test directory or temporary file."
+msgstr "无法创建 BMCU-EXT 测试目录或临时文件。"
+
+msgid "Cannot read the installed nozzle diameter. Reconnect the printer before testing."
+msgstr "无法读取已安装喷嘴的直径。测试前请重新连接打印机。"
+
+msgid "Cannot start macro download."
+msgstr "无法开始下载宏。"
+
+msgid "Cannot start online catalog check."
+msgstr "无法开始在线检查。"
+
+msgid "Change filament material and color in Prepare."
+msgstr "请在准备页面修改耗材材料和颜色。"
+
+msgid "Channel"
+msgstr "频道"
+
+msgid "Channel number (0-3)."
+msgstr "通道编号（0-3）。"
+
+msgid "Channels 1-4"
+msgstr "通道 1-4"
+
+msgid "Checking online catalog..."
+msgstr "正在检查在线目录..."
+
+msgid "Choose Use to insert both macros into the editor."
+msgstr "选择“使用”将两个宏插入编辑器。"
+
+msgid "Choose color"
+msgstr "选择颜色"
+
+msgid "Command submitted to printer; BMCU confirmation unavailable."
+msgstr "命令已发送到打印机；尚无 BMCU 确认。"
+
+msgid "Could not send signed BMCU-EXT command."
+msgstr "无法发送已签名的 BMCU-EXT 命令。"
+
+msgid "Custom LOAD/UNLOAD macros are active."
+msgstr "自定义 LOAD/UNLOAD 宏已启用。"
+
+msgid "Custom macros saved for this printer and BMCU unit."
+msgstr "已保存此打印机和 BMCU 单元的自定义宏。"
+
+msgid "DM Load"
+msgstr "DM 装载"
+
+msgid "Download GitHub macros"
+msgstr "从 GitHub 获取宏"
+
+msgid "Download ready-made macros from GitHub"
+msgstr "从 GitHub 下载现成宏"
+
+msgid "Downloading selected macro..."
+msgstr "正在获取所选宏..."
+
+msgid "Dynamic values"
+msgstr "动态数值"
+
+msgid "Enable a unit and select a channel"
+msgstr "启用一个单元并选择通道"
+
+msgid "Enable unit"
+msgstr "启用单元"
+
+msgid "Extrusion and purging"
+msgstr "挤出与清料"
+
+msgid "Fast purging pulse length (mm)."
+msgstr "快速清料脉冲（毫米）。"
+
+msgid "Faster initial filament feed on X1E (mm)."
+msgstr "X1E 初始送料的快速部分（毫米）。"
+
+msgid "Filament retraction (mm)"
+msgstr "灯丝回缩(mm)"
+
+msgid "Filament tests"
+msgstr "耗材测试"
+
+msgid "First channel"
+msgstr "第一频道"
+
+msgid "First nozzle purging segment (mm)."
+msgstr "喷嘴清料的第一部分（毫米）。"
+
+msgid "First retraction stage - removes filament from the toolhead."
+msgstr "第一阶段回抽 - 将耗材从工具头中退出。"
+
+msgid "Full Retract"
+msgstr "完全回抽"
+
+msgid "GitHub macro catalog updated."
+msgstr "GitHub 宏目录已更新。"
+
+msgid "GitHub macros"
+msgstr "GitHub 宏"
+
+msgid "GitHub revision %d."
+msgstr "GitHub 修订版 %d。"
+
+msgid "Hardware tested"
+msgstr "已通过硬件测试"
+
+msgid "Initial filament feed length (mm)."
+msgstr "初始送料长度（毫米）。"
+
+msgid "Invalid BMCU-EXT filament profile."
+msgstr "无效的 BMCU-EXT 耗材配置文件。"
+
+msgid "Invalid filament material, color or temperature range."
+msgstr "耗材材料、颜色或温度范围无效。"
+
+msgid "LOAD -> UNLOAD"
+msgstr "LOAD -> UNLOAD"
+
+msgid "LOAD -> UNLOAD -> LOAD -> UNLOAD"
+msgstr "LOAD -> UNLOAD -> LOAD -> UNLOAD"
+
+msgid "LOAD / UNLOAD macros"
+msgstr "LOAD / UNLOAD 宏"
+
+msgid "Loads and retracts the selected filament. Check whether the saved retraction distance is correct."
+msgstr "加载并回抽选定耗材。请检查保存的回抽距离是否正确。"
+
+msgid "Loads and unloads the first channel, then loads and unloads the second channel."
+msgstr "先加载并卸载第一个通道，再加载并卸载第二个通道。"
+
+msgid "Local macro catalog is missing or invalid."
+msgstr "本地宏目录缺失或格式无效。"
+
+msgid "Macro download failed."
+msgstr "宏下载失败。"
+
+msgid "Macros loaded into editor. Save macros to apply."
+msgstr "宏已加载到编辑器。保存宏以应用。"
+
+msgid "Macros not available - to be developed."
+msgstr "暂无宏 - 待开发。"
+
+msgid "Missing"
+msgstr "缺失"
+
+msgid "Missing BMCU-EXT configuration."
+msgstr "缺少 BMCU-EXT 配置。"
+
+msgid "Newer BMCU-EXT profile is queued; outdated update skipped."
+msgstr "较新的 BMCU-EXT 配置文件正在排队，已跳过旧更新。"
+
+msgid "Newer bundled macros"
+msgstr "较新的内置宏"
+
+msgid "Not assigned"
+msgstr "未分配"
+
+msgid "Nozzle number."
+msgstr "喷嘴编号。"
+
+msgid "Nozzle temperature (C)."
+msgstr "喷嘴温度（°C）。"
+
+msgid "Nozzle temperature comes from the assigned project filament (initial layer)."
+msgstr "喷嘴温度来自指定的项目耗材（首层）。"
+
+msgid "ON_USE status - filament loaded, printing in this state."
+msgstr "耗材已加载，打印时使用此状态。"
+
+msgid "Online catalog not checked."
+msgstr "尚未检查在线目录。"
+
+msgid "Online catalog unavailable or invalid."
+msgstr "在线目录不可用或格式无效。"
+
+msgid "Online macro is missing or invalid."
+msgstr "在线宏不存在或格式无效。"
+
+msgid "Outdated macros were upgraded to the current bundled version."
+msgstr "已将过时宏更新到当前内置版本。"
+
+msgid "Prepared"
+msgstr "已准备"
+
+msgid "Preparing and sending BMCU-EXT test to the printer..."
+msgstr "正在准备 BMCU-EXT 测试并将其发送到打印机..."
+
+msgid "Printer did not confirm the BMCU-EXT test outcome within five minutes."
+msgstr "打印机在五分钟内未确认 BMCU-EXT 测试结果。"
+
+msgid "Printer reports BMCU-EXT test finished. Check the filament position."
+msgstr "打印机报告 BMCU-EXT 测试结束，请检查耗材位置。"
+
+msgid "Profile submitted to printer; BMCU acknowledgement unavailable."
+msgstr "配置文件已发送到打印机，无法获得 BMCU 确认。"
+
+msgid "Project filament"
+msgstr "项目耗材"
+
+msgid "Retraction distance (mm) - set in this panel."
+msgstr "回抽距离（毫米）- 在此面板设置。"
+
+msgid "Retraction settings will be saved when the test starts."
+msgstr "回抽设置将在测试开始时保存。"
+
+msgid "Retracts filament."
+msgstr "回抽耗材。"
+
+msgid "Run test 1"
+msgstr "运行测试 1"
+
+msgid "Run test 2"
+msgstr "运行测试 2"
+
+msgid "Save LOAD and UNLOAD macros before running a test."
+msgstr "运行测试前请保存 LOAD 和 UNLOAD 宏。"
+
+msgid "Save and send"
+msgstr "保存并发送"
+
+msgid "Save macros"
+msgstr "保存宏"
+
+msgid "Save settings"
+msgstr "保存设置"
+
+msgid "Saved locally. Sending M1004 to selected printer..."
+msgstr "已在本地保存。正在向选定的打印机发送 M1004..."
+
+msgid "Second channel"
+msgstr "第二通道"
+
+msgid "Second nozzle purging segment (mm)."
+msgstr "喷嘴清料的第二部分（毫米）。"
+
+msgid "Select a Bambu Lab printer to configure BMCU-EXT."
+msgstr "请选择 Bambu Lab 打印机以配置 BMCU-EXT。"
+
+msgid "Select a Bambu printer to configure BMCU-EXT."
+msgstr "请选择 Bambu 打印机以配置 BMCU-EXT。"
+
+msgid "Select a channel above"
+msgstr "请在上方选择通道"
+
+msgid "Select a connected Bambu printer first."
+msgstr "请先选择已连接的 Bambu 打印机。"
+
+msgid "Select a printer preset matching the connected printer before testing."
+msgstr "测试前请选择与连接的打印机匹配的预设。"
+
+msgid "Selected filament channel"
+msgstr "已选择的耗材通道"
+
+msgid "Sending BMCU-EXT print configuration..."
+msgstr "正在发送 BMCU-EXT 打印配置..."
+
+msgid "Signed M1004 submitted through Bambu Network. MCU confirmation unavailable."
+msgstr "已通过 Bambu Network 发送签名 M1004，无法获得 MCU 确认。"
+
+msgid "Slow purging pulse length (mm)."
+msgstr "慢速清料脉冲（毫米）。"
+
+msgid "Slower final filament feed on X1E (mm)."
+msgstr "X1E 送料末段的慢速部分（毫米）。"
+
+msgid "Split Filament (experimental)"
+msgstr "Split Filament（实验性功能）"
+
+msgid "Split Filament cannot be enabled: M1004 S4 F0-F3 controls expansion fans."
+msgstr "无法启用 Split Filament：M1004 S4 F0-F3 控制扩展风扇。"
+
+msgid "Starting BMCU-EXT test on printer..."
+msgstr "正在打印机上启动 BMCU-EXT 测试..."
+
+msgid "Starts feeding filament."
+msgstr "开始送入耗材。"
+
+msgid "Stops the feeder."
+msgstr "停止送料器。"
+
+msgid "T%d is already assigned to another BMCU-EXT channel."
+msgstr "T%d 已分配给另一个 BMCU-EXT 通道。"
+
+msgid "Target nozzle"
+msgstr "目标喷嘴"
+
+msgid "Test 1 - Retraction distance"
+msgstr "测试 1 - 回抽距离"
+
+msgid "Test 2 - Filament change"
+msgstr "测试 2 - 更换耗材"
+
+msgid "Test 3MF uploaded. Printer acceptance and execution are not yet confirmed."
+msgstr "测试 3MF 已上传，打印机是否接受并执行尚未确认。"
+
+msgid "The BMCU-EXT channel material does not match the project filament. Update the channel in Prepare or Device before printing."
+msgstr "BMCU-EXT 通道材料与项目耗材不匹配。请在打印前于准备或设备页面更新该通道。"
+
+msgid "The BMCU-EXT channel nozzle does not match the project filament nozzle. Assign the left or right nozzle in BMCU-EXT and match it in the slicer before printing."
+msgstr "BMCU-EXT 通道的喷嘴与项目耗材的喷嘴不匹配。请在 BMCU-EXT 中指定左侧或右侧喷嘴，并在打印前于切片软件中选择相同的喷嘴。"
+
+msgid "The installed nozzle diameter differs from the active printer preset."
+msgstr "已安装喷嘴的直径与当前打印机预设不符。"
+
+msgid "The printer must be idle or finished before starting a BMCU-EXT test."
+msgstr "启动 BMCU-EXT 测试前，打印机必须处于空闲或已完成状态。"
+
+msgid "The printer will heat the nozzle and physically move filament. Verify the filament path, then start test %d?"
+msgstr "打印机将加热喷嘴并物理移动灯丝。验证灯丝路径，然后开始测试 %d？"
+
+msgid "The selected BMCU-EXT channel is no longer available."
+msgstr "选定的 BMCU-EXT 通道已不可用。"
+
+msgid "The test moves filament in the BMCU feeder only. The printer will not heat, cut or extrude. Verify that the filament is not held by the toolhead, then start test %d?"
+msgstr "本测试仅在 BMCU 送料器中移动耗材。打印机不会加热、切料或挤出。请确认耗材未被工具头夹住，然后开始测试 %d？"
+
+msgid "The test requires a supported Bambu printer and an enabled BMCU unit."
+msgstr "测试需要受支持的 Bambu 打印机和已启用的 BMCU 单元。"
+
+msgid "Unable to export the printer configuration for the BMCU-EXT test."
+msgstr "无法导出 BMCU-EXT 测试的打印机配置。"
+
+msgid "Unable to read nozzle and extruder settings from the printer preset."
+msgstr "无法从打印机预设读取喷嘴和挤出机设置。"
+
+msgid "Unavailable"
+msgstr "不可用"
+
+msgid "Unit settings"
+msgstr "单元设置"
+
+msgid "Unverified"
+msgstr "未验证"
+
+msgid "Uploading BMCU-EXT test: %d%%"
+msgstr "正在上传 BMCU-EXT 测试：%d%%"
+
+msgid "Use LOAD and UNLOAD"
+msgstr "使用 LOAD 和 UNLOAD"
+
+msgid "Verification"
+msgstr "验证状态"
+
+msgid "Verified"
+msgstr "已验证"
+
+msgid "Wait after retraction (s) - set in this panel."
+msgstr "回抽后等待时间（秒）- 在此面板设置。"
+
+msgid "Wait for retraction (s)"
+msgstr "等待撤回"
+
+msgid "Waiting for printer communication..."
+msgstr "正在等待与打印机通信..."

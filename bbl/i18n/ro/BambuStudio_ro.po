@@ -22121,3 +22121,450 @@ msgstr ""
 
 #~ msgid "Reduces prime waste and prints faster. May cause slight color mixing or small surface defects."
 #~ msgstr "Reduce risipa de material brut și imprimă mai rapid. Poate cauza o ușoară amestecare a culorilor sau mici defecte de suprafață."
+
+msgid "\nFirst LOAD: %s, %d C (project filament)."
+msgstr "\nPrima încărcare: %s, %d °C (filament din proiect)."
+
+msgid "\nSecond LOAD: %s, %d C (project filament)."
+msgstr "\nA doua încărcare: %s, %d °C (filament din proiect)."
+
+msgid "Additional filament feed: 2 mm when purging is needed."
+msgstr "Alimentare suplimentară de 2 mm de filament când este necesară purjarea."
+
+msgid "Additional filament feed: 5 mm when purging is needed."
+msgstr "Alimentare suplimentară de 5 mm de filament când este necesară purjarea."
+
+msgid "Additional filament feed: 6 mm when purging is needed."
+msgstr "Alimentare suplimentară de 6 mm de filament când este necesară purjarea."
+
+msgid "Assign each tested channel to a project filament with a valid nozzle temperature."
+msgstr "Asociați fiecare canal testat cu un filament din proiect având o temperatură validă a duzei."
+
+msgid "Assign this project filament to a BMCU-EXT channel"
+msgstr "Atribuie acest filament din proiect unui canal BMCU-EXT"
+
+msgid "BMCU control"
+msgstr "Control BMCU"
+
+msgid "BMCU macro catalog"
+msgstr "Catalog de macrocomenzi BMCU"
+
+msgid "BMCU macro help"
+msgstr "Ajutor pentru macrocomenzi BMCU"
+
+msgid "BMCU unit number (0-3)."
+msgstr "Numărul unității BMCU (0-3)."
+
+msgid "BMCU-EXT 3MF archive generation failed."
+msgstr "Nu s-a putut genera arhiva 3MF pentru testul BMCU-EXT."
+
+msgid "BMCU-EXT Split cannot be safely activated: M1004 S4 F0-F3 also controls extension fans. Disable Split until a separate verified control command and compatible firmware are available."
+msgstr "Split nu poate fi activat în siguranță: M1004 S4 F0-F3 controlează și ventilatoarele de extensie. Dezactivați Split până la verificarea unei comenzi separate și a unui firmware compatibil."
+
+msgid "BMCU-EXT print mapping supports one plate at a time. Select a single plate before sending."
+msgstr "Asocierea BMCU-EXT pentru imprimare permite o singură placă simultan. Selectați o singură placă înainte de trimitere."
+
+msgid "BMCU-EXT requires saved LOAD and UNLOAD macros for every used unit."
+msgstr "BMCU-EXT necesită macrocomenzi LOAD și UNLOAD salvate pentru fiecare unitate utilizată."
+
+msgid "BMCU-EXT settings are stored per printer. M1004 uses signed Bambu Network."
+msgstr "Setările BMCU-EXT sunt salvate separat pentru fiecare imprimantă. M1004 utilizează Bambu Network semnat."
+
+msgid "BMCU-EXT settings changed after slicing. Slice the plate again before printing."
+msgstr "Setările BMCU-EXT s-au schimbat după feliere. Feliați din nou placa înainte de imprimare."
+
+msgid "BMCU-EXT settings saved."
+msgstr "Setările BMCU-EXT au fost salvate."
+
+msgid "BMCU-EXT test has invalid numeric formatting or unsupported macro placeholders."
+msgstr "Testul BMCU-EXT conține numere în format invalid sau variabile macro neacceptate."
+
+msgid "BMCU-EXT test paused: printer nozzle settings do not match the slicing file (0500-803C)."
+msgstr "Test BMCU-EXT întrerupt temporar: setările duzei nu corespund fișierului feliat (0500-803C)."
+
+msgid "BMCU-EXT test stopped by printer: "
+msgstr "Testul BMCU-EXT a fost oprit de imprimantă: "
+
+msgid "BMCU-EXT test upload/start failed: "
+msgstr "Încărcarea sau pornirea testului BMCU-EXT a eșuat: "
+
+msgid "BMCU-EXT units saved for this printer. Filament profiles use Bambu Network."
+msgstr "Unitățile BMCU-EXT au fost salvate pentru această imprimantă. Profilele de filament folosesc Bambu Network."
+
+msgid "BMCU-EXT: Configure and save the selected channel before printing."
+msgstr "BMCU-EXT: configurați și salvați canalul selectat înainte de imprimare."
+
+msgid "BMCU-EXT: Invalid selected channel profile."
+msgstr "BMCU-EXT: profilul canalului selectat este invalid."
+
+msgid "BMCU-EXT: Invalid temperature range on the selected channel."
+msgstr "BMCU-EXT: intervalul de temperatură al canalului selectat este invalid."
+
+msgid "BMCU-EXT: unsupported material, color or temperature for T"
+msgstr "BMCU-EXT: material, culoare sau temperatură neacceptate pentru T"
+
+msgid "Bambu Network did not accept M1004. Profile saved locally."
+msgstr "Bambu Network nu a acceptat M1004. Profilul a fost salvat local."
+
+msgid "Bundled revision %d is newer than GitHub revision %d."
+msgstr "Revizia integrată %d este mai nouă decât revizia GitHub %d."
+
+msgid "Cannot assign this filament to the selected BMCU-EXT channel."
+msgstr "Acest filament nu poate fi atribuit canalului BMCU-EXT selectat."
+
+msgid "Cannot create BMCU-EXT test directory or temporary file."
+msgstr "Nu se poate crea directorul testului BMCU-EXT sau fișierul temporar."
+
+msgid "Cannot read the installed nozzle diameter. Reconnect the printer before testing."
+msgstr "Nu se poate citi diametrul duzei instalate. Reconectați imprimanta înainte de test."
+
+msgid "Cannot start macro download."
+msgstr "Nu se poate porni descărcarea macrocomenzii."
+
+msgid "Cannot start online catalog check."
+msgstr "Nu se poate începe verificarea catalogului online."
+
+msgid "Change filament material and color in Prepare."
+msgstr "Schimbați materialul și culoarea filamentului în Pregătire."
+
+msgid "Channel"
+msgstr "Canal"
+
+msgid "Channel number (0-3)."
+msgstr "Numărul canalului (0-3)."
+
+msgid "Channels 1-4"
+msgstr "Canalele 1-4"
+
+msgid "Checking online catalog..."
+msgstr "Se verifică catalogul online..."
+
+msgid "Choose Use to insert both macros into the editor."
+msgstr "Alegeți Utilizare pentru a insera ambele macrocomenzi în editor."
+
+msgid "Choose color"
+msgstr "Alegeți culoarea"
+
+msgid "Command submitted to printer; BMCU confirmation unavailable."
+msgstr "Comanda a fost trimisă imprimantei; confirmarea BMCU nu este disponibilă."
+
+msgid "Could not send signed BMCU-EXT command."
+msgstr "Nu s-a putut trimite comanda BMCU-EXT semnată."
+
+msgid "Custom LOAD/UNLOAD macros are active."
+msgstr "Macrocomenzile personalizate LOAD/UNLOAD sunt active."
+
+msgid "Custom macros saved for this printer and BMCU unit."
+msgstr "Macrocomenzile personalizate au fost salvate pentru această imprimantă și unitate BMCU."
+
+msgid "DM Load"
+msgstr "Încărcare DM"
+
+msgid "Download GitHub macros"
+msgstr "Descarcă macrocomenzi de pe GitHub"
+
+msgid "Download ready-made macros from GitHub"
+msgstr "Descarcă macrocomenzi gata pregătite de pe GitHub"
+
+msgid "Downloading selected macro..."
+msgstr "Se descarcă macrocomanda selectată..."
+
+msgid "Dynamic values"
+msgstr "Valori dinamice"
+
+msgid "Enable a unit and select a channel"
+msgstr "Activați o unitate și selectați un canal"
+
+msgid "Enable unit"
+msgstr "Activează unitatea"
+
+msgid "Extrusion and purging"
+msgstr "Extrudare și purjare"
+
+msgid "Fast purging pulse length (mm)."
+msgstr "Lungimea impulsului rapid de purjare (mm)."
+
+msgid "Faster initial filament feed on X1E (mm)."
+msgstr "Partea rapidă a alimentării inițiale pe X1E (mm)."
+
+msgid "Filament retraction (mm)"
+msgstr "Retragerea filamentului (mm)"
+
+msgid "Filament tests"
+msgstr "Teste pentru filament"
+
+msgid "First channel"
+msgstr "Primul canal"
+
+msgid "First nozzle purging segment (mm)."
+msgstr "Prima parte a purjării duzei (mm)."
+
+msgid "First retraction stage - removes filament from the toolhead."
+msgstr "Prima etapă de retragere - scoate filamentul din capul de imprimare."
+
+msgid "Full Retract"
+msgstr "Retragere completă"
+
+msgid "GitHub macro catalog updated."
+msgstr "Catalogul de macrocomenzi GitHub a fost actualizat."
+
+msgid "GitHub macros"
+msgstr "Macrocomenzi GitHub"
+
+msgid "GitHub revision %d."
+msgstr "Revizia GitHub %d."
+
+msgid "Hardware tested"
+msgstr "Testat pe hardware"
+
+msgid "Initial filament feed length (mm)."
+msgstr "Lungimea alimentării inițiale a filamentului (mm)."
+
+msgid "Invalid BMCU-EXT filament profile."
+msgstr "Profil de filament BMCU-EXT invalid."
+
+msgid "Invalid filament material, color or temperature range."
+msgstr "Material, culoare sau interval de temperatură invalid."
+
+msgid "LOAD -> UNLOAD"
+msgstr "LOAD -> UNLOAD"
+
+msgid "LOAD -> UNLOAD -> LOAD -> UNLOAD"
+msgstr "LOAD -> UNLOAD -> LOAD -> UNLOAD"
+
+msgid "LOAD / UNLOAD macros"
+msgstr "Macrocomenzi LOAD / UNLOAD"
+
+msgid "Loads and retracts the selected filament. Check whether the saved retraction distance is correct."
+msgstr "Încarcă și retrage filamentul selectat. Verificați dacă distanța de retragere salvată este corectă."
+
+msgid "Loads and unloads the first channel, then loads and unloads the second channel."
+msgstr "Încarcă și descarcă primul canal, apoi îl încarcă și descarcă pe al doilea."
+
+msgid "Local macro catalog is missing or invalid."
+msgstr "Catalogul local de macrocomenzi lipsește sau este invalid."
+
+msgid "Macro download failed."
+msgstr "Descărcarea macrocomenzii a eșuat."
+
+msgid "Macros loaded into editor. Save macros to apply."
+msgstr "Macrocomenzile au fost încărcate în editor. Salvați-le pentru aplicare."
+
+msgid "Macros not available - to be developed."
+msgstr "Macrocomenzile nu sunt disponibile - urmează să fie dezvoltate."
+
+msgid "Material"
+msgstr "Material"
+
+msgid "Missing"
+msgstr "Lipsește"
+
+msgid "Missing BMCU-EXT configuration."
+msgstr "Configurația BMCU-EXT lipsește."
+
+msgid "Newer BMCU-EXT profile is queued; outdated update skipped."
+msgstr "Un profil BMCU-EXT mai nou este în așteptare; actualizarea învechită a fost omisă."
+
+msgid "Newer bundled macros"
+msgstr "Macrocomenzi integrate mai noi"
+
+msgid "Not assigned"
+msgstr "Neatribuit"
+
+msgid "Nozzle number."
+msgstr "Numărul duzei."
+
+msgid "Nozzle temperature (C)."
+msgstr "Temperatura duzei (°C)."
+
+msgid "Nozzle temperature comes from the assigned project filament (initial layer)."
+msgstr "Temperatura duzei provine de la filamentul atribuit proiectului (primul strat)."
+
+msgid "ON_USE status - filament loaded, printing in this state."
+msgstr "Filament încărcat, stare în timpul imprimării."
+
+msgid "Online catalog not checked."
+msgstr "Catalogul online nu a fost verificat."
+
+msgid "Online catalog unavailable or invalid."
+msgstr "Catalogul online este indisponibil sau invalid."
+
+msgid "Online macro is missing or invalid."
+msgstr "Macrocomanda online lipsește sau este invalidă."
+
+msgid "Outdated macros were upgraded to the current bundled version."
+msgstr "Macrocomenzile învechite au fost actualizate la versiunea integrată curentă."
+
+msgid "Prepared"
+msgstr "Pregătit"
+
+msgid "Preparing and sending BMCU-EXT test to the printer..."
+msgstr "Se pregătește și se trimite testul BMCU-EXT la imprimantă..."
+
+msgid "Printer did not confirm the BMCU-EXT test outcome within five minutes."
+msgstr "Imprimanta nu a confirmat rezultatul testului BMCU-EXT în cinci minute."
+
+msgid "Printer reports BMCU-EXT test finished. Check the filament position."
+msgstr "Imprimanta anunță încheierea testului BMCU-EXT. Verificați poziția filamentului."
+
+msgid "Profile submitted to printer; BMCU acknowledgement unavailable."
+msgstr "Profilul a fost trimis imprimantei; confirmarea BMCU nu este disponibilă."
+
+msgid "Project filament"
+msgstr "Filamentul proiectului"
+
+msgid "Retraction distance (mm) - set in this panel."
+msgstr "Distanța de retragere (mm) - setată în acest panou."
+
+msgid "Retraction settings will be saved when the test starts."
+msgstr "Setările de retragere vor fi salvate la pornirea testului."
+
+msgid "Retracts filament."
+msgstr "Retrage filamentul."
+
+msgid "Run test 1"
+msgstr "Pornește testul 1"
+
+msgid "Run test 2"
+msgstr "Pornește testul 2"
+
+msgid "Save LOAD and UNLOAD macros before running a test."
+msgstr "Salvați macrocomenzile LOAD și UNLOAD înainte de a porni testul."
+
+msgid "Save and send"
+msgstr "Salvează și trimite"
+
+msgid "Save macros"
+msgstr "Salvează macrocomenzile"
+
+msgid "Save settings"
+msgstr "Salvează setările"
+
+msgid "Saved locally. Sending M1004 to selected printer..."
+msgstr "Salvat local. Se trimite M1004 imprimantei selectate..."
+
+msgid "Second channel"
+msgstr "Al doilea canal"
+
+msgid "Second nozzle purging segment (mm)."
+msgstr "A doua parte a purjării duzei (mm)."
+
+msgid "Select a Bambu Lab printer to configure BMCU-EXT."
+msgstr "Selectați o imprimantă Bambu Lab pentru a configura BMCU-EXT."
+
+msgid "Select a Bambu printer to configure BMCU-EXT."
+msgstr "Selectați o imprimantă Bambu pentru a configura BMCU-EXT."
+
+msgid "Select a channel above"
+msgstr "Selectați un canal de mai sus"
+
+msgid "Select a connected Bambu printer first."
+msgstr "Selectați mai întâi o imprimantă Bambu conectată."
+
+msgid "Select a printer preset matching the connected printer before testing."
+msgstr "Înainte de test, selectați un profil care corespunde imprimantei conectate."
+
+msgid "Selected filament channel"
+msgstr "Canalul de filament selectat"
+
+msgid "Sending BMCU-EXT print configuration..."
+msgstr "Se trimite configurația de imprimare BMCU-EXT..."
+
+msgid "Signed M1004 submitted through Bambu Network. MCU confirmation unavailable."
+msgstr "M1004 semnat trimis prin Bambu Network. Confirmarea MCU nu este disponibilă."
+
+msgid "Slow purging pulse length (mm)."
+msgstr "Lungimea impulsului lent de purjare (mm)."
+
+msgid "Slower final filament feed on X1E (mm)."
+msgstr "Partea finală lentă a alimentării pe X1E (mm)."
+
+msgid "Split Filament (experimental)"
+msgstr "Split Filament (experimental)"
+
+msgid "Split Filament cannot be enabled: M1004 S4 F0-F3 controls expansion fans."
+msgstr "Split Filament nu poate fi activat: M1004 S4 F0-F3 controlează ventilatoarele de extensie."
+
+msgid "Starting BMCU-EXT test on printer..."
+msgstr "Se pornește testul BMCU-EXT pe imprimantă..."
+
+msgid "Starts feeding filament."
+msgstr "Începe alimentarea filamentului."
+
+msgid "Stops the feeder."
+msgstr "Oprește alimentatorul."
+
+msgid "T%d is already assigned to another BMCU-EXT channel."
+msgstr "T%d este deja atribuit altui canal BMCU-EXT."
+
+msgid "Target nozzle"
+msgstr "Duza țintă"
+
+msgid "Test 1 - Retraction distance"
+msgstr "Testul 1 - Distanța de retragere"
+
+msgid "Test 2 - Filament change"
+msgstr "Testul 2 - Schimbarea filamentului"
+
+msgid "Test 3MF uploaded. Printer acceptance and execution are not yet confirmed."
+msgstr "Fișierul 3MF de test a fost încărcat. Acceptarea și executarea de către imprimantă nu au fost confirmate."
+
+msgid "The BMCU-EXT channel material does not match the project filament. Update the channel in Prepare or Device before printing."
+msgstr "Materialul canalului BMCU-EXT nu corespunde filamentului proiectului. Actualizați canalul în Pregătire sau Dispozitiv înainte de imprimare."
+
+msgid "The BMCU-EXT channel nozzle does not match the project filament nozzle. Assign the left or right nozzle in BMCU-EXT and match it in the slicer before printing."
+msgstr "Duza canalului BMCU-EXT nu corespunde duzei filamentului proiectului. Atribuiți duza stângă sau dreaptă în BMCU-EXT și potriviți-o în slicer înainte de imprimare."
+
+msgid "The installed nozzle diameter differs from the active printer preset."
+msgstr "Diametrul duzei instalate diferă de cel din profilul activ al imprimantei."
+
+msgid "The printer must be idle or finished before starting a BMCU-EXT test."
+msgstr "Imprimanta trebuie să fie inactivă sau să fi terminat imprimarea înainte de testul BMCU-EXT."
+
+msgid "The printer will heat the nozzle and physically move filament. Verify the filament path, then start test %d?"
+msgstr "Imprimanta va încălzi duza și va deplasa filamentul. Verificați traseul filamentului, apoi porniți testul %d?"
+
+msgid "The selected BMCU-EXT channel is no longer available."
+msgstr "Canalul BMCU-EXT selectat nu mai este disponibil."
+
+msgid "The test moves filament in the BMCU feeder only. The printer will not heat, cut or extrude. Verify that the filament is not held by the toolhead, then start test %d?"
+msgstr "Testul mișcă filamentul numai în alimentatorul BMCU. Imprimanta nu încălzește, nu taie și nu extrudează. Verificați că filamentul nu este prins în capul de imprimare, apoi porniți testul %d?"
+
+msgid "The test requires a supported Bambu printer and an enabled BMCU unit."
+msgstr "Testul necesită o imprimantă Bambu compatibilă și o unitate BMCU activată."
+
+msgid "Unable to export the printer configuration for the BMCU-EXT test."
+msgstr "Nu se poate exporta configurația imprimantei pentru testul BMCU-EXT."
+
+msgid "Unable to read nozzle and extruder settings from the printer preset."
+msgstr "Nu se pot citi setările duzei și extruderului din profilul imprimantei."
+
+msgid "Unavailable"
+msgstr "Indisponibil"
+
+msgid "Unit settings"
+msgstr "Setările unității"
+
+msgid "Unverified"
+msgstr "Nerverificat"
+
+msgid "Uploading BMCU-EXT test: %d%%"
+msgstr "Se încarcă testul BMCU-EXT: %d%%"
+
+msgid "Use LOAD and UNLOAD"
+msgstr "Utilizează LOAD și UNLOAD"
+
+msgid "Verification"
+msgstr "Verificare"
+
+msgid "Verified"
+msgstr "Verificat"
+
+msgid "Wait after retraction (s) - set in this panel."
+msgstr "Timp de așteptare după retragere (s) - setat în acest panou."
+
+msgid "Wait for retraction (s)"
+msgstr "Așteaptă retragerea (s)"
+
+msgid "Waiting for printer communication..."
+msgstr "Se așteaptă comunicarea cu imprimanta..."

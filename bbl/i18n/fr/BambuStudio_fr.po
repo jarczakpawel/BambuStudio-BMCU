@@ -26327,3 +26327,450 @@ msgstr ""
 
 #~ msgid "⌥+Left mouse button"
 #~ msgstr "⌥+Bouton gauche de la souris"
+
+msgid "\nFirst LOAD: %s, %d C (project filament)."
+msgstr "\nPremier chargement : %s, %d °C (filament du projet)."
+
+msgid "\nSecond LOAD: %s, %d C (project filament)."
+msgstr "\nDeuxième chargement : %s, %d °C (filament du projet)."
+
+msgid "Additional filament feed: 2 mm when purging is needed."
+msgstr "Avance supplémentaire de 2 mm de filament si une purge est nécessaire."
+
+msgid "Additional filament feed: 5 mm when purging is needed."
+msgstr "Avance supplémentaire de 5 mm de filament si une purge est nécessaire."
+
+msgid "Additional filament feed: 6 mm when purging is needed."
+msgstr "Avance supplémentaire de 6 mm de filament si une purge est nécessaire."
+
+msgid "Assign each tested channel to a project filament with a valid nozzle temperature."
+msgstr "Associez chaque canal testé à un filament du projet avec une température de buse valide."
+
+msgid "Assign this project filament to a BMCU-EXT channel"
+msgstr "Affecter ce filament du projet à un canal BMCU-EXT"
+
+msgid "BMCU control"
+msgstr "Commande BMCU"
+
+msgid "BMCU macro catalog"
+msgstr "Catalogue de macros BMCU"
+
+msgid "BMCU macro help"
+msgstr "Aide sur les macros BMCU"
+
+msgid "BMCU unit number (0-3)."
+msgstr "Numéro d'unité BMCU (0-3)."
+
+msgid "BMCU-EXT 3MF archive generation failed."
+msgstr "Impossible de générer l'archive 3MF du test BMCU-EXT."
+
+msgid "BMCU-EXT Split cannot be safely activated: M1004 S4 F0-F3 also controls extension fans. Disable Split until a separate verified control command and compatible firmware are available."
+msgstr "Impossible d'activer Split en toute sécurité : M1004 S4 F0-F3 contrôle aussi les ventilateurs d'extension. Désactivez Split jusqu'à la validation d'une commande distincte et d'un firmware compatible."
+
+msgid "BMCU-EXT print mapping supports one plate at a time. Select a single plate before sending."
+msgstr "L'affectation d'impression BMCU-EXT prend en charge un seul plateau à la fois. Sélectionnez un plateau avant l'envoi."
+
+msgid "BMCU-EXT requires saved LOAD and UNLOAD macros for every used unit."
+msgstr "Chaque unité BMCU-EXT utilisée nécessite des macros LOAD et UNLOAD enregistrées."
+
+msgid "BMCU-EXT settings are stored per printer. M1004 uses signed Bambu Network."
+msgstr "Les paramètres BMCU-EXT sont enregistrés par imprimante. M1004 utilise Bambu Network signé."
+
+msgid "BMCU-EXT settings changed after slicing. Slice the plate again before printing."
+msgstr "Les paramètres BMCU-EXT ont changé après le tranchage. Relancez le tranchage avant d'imprimer."
+
+msgid "BMCU-EXT settings saved."
+msgstr "Paramètres BMCU-EXT enregistrés."
+
+msgid "BMCU-EXT test has invalid numeric formatting or unsupported macro placeholders."
+msgstr "Le test BMCU-EXT contient des nombres invalides ou des variables de macro non prises en charge."
+
+msgid "BMCU-EXT test paused: printer nozzle settings do not match the slicing file (0500-803C)."
+msgstr "Test BMCU-EXT mis en pause : les réglages de buse diffèrent du fichier tranché (0500-803C)."
+
+msgid "BMCU-EXT test stopped by printer: "
+msgstr "Test BMCU-EXT arrêté par l'imprimante : "
+
+msgid "BMCU-EXT test upload/start failed: "
+msgstr "Échec de l'envoi ou du démarrage du test BMCU-EXT : "
+
+msgid "BMCU-EXT units saved for this printer. Filament profiles use Bambu Network."
+msgstr "Unités BMCU-EXT enregistrées pour cette imprimante. Les profils de filament utilisent Bambu Network."
+
+msgid "BMCU-EXT: Configure and save the selected channel before printing."
+msgstr "BMCU-EXT : configurez et enregistrez le canal sélectionné avant d'imprimer."
+
+msgid "BMCU-EXT: Invalid selected channel profile."
+msgstr "BMCU-EXT : profil du canal sélectionné invalide."
+
+msgid "BMCU-EXT: Invalid temperature range on the selected channel."
+msgstr "BMCU-EXT : plage de température invalide pour le canal sélectionné."
+
+msgid "BMCU-EXT: unsupported material, color or temperature for T"
+msgstr "BMCU-EXT : matériau, couleur ou température non pris en charge pour T"
+
+msgid "Bambu Network did not accept M1004. Profile saved locally."
+msgstr "Bambu Network a refusé M1004. Profil enregistré localement."
+
+msgid "Bundled revision %d is newer than GitHub revision %d."
+msgstr "La révision intégrée %d est plus récente que la révision GitHub %d."
+
+msgid "Cannot assign this filament to the selected BMCU-EXT channel."
+msgstr "Impossible d'attribuer ce filament au canal BMCU-EXT sélectionné."
+
+msgid "Cannot create BMCU-EXT test directory or temporary file."
+msgstr "Impossible de créer le dossier du test BMCU-EXT ou le fichier temporaire."
+
+msgid "Cannot read the installed nozzle diameter. Reconnect the printer before testing."
+msgstr "Impossible de lire le diamètre de buse installé. Reconnectez l'imprimante avant le test."
+
+msgid "Cannot start macro download."
+msgstr "Impossible de démarrer le téléchargement."
+
+msgid "Cannot start online catalog check."
+msgstr "Impossible de démarrer la vérification en ligne."
+
+msgid "Change filament material and color in Prepare."
+msgstr "Modifiez le matériau et la couleur du filament dans Préparer."
+
+msgid "Channel"
+msgstr "Chaîne"
+
+msgid "Channel number (0-3)."
+msgstr "Numéro de canal (0-3)."
+
+msgid "Channels 1-4"
+msgstr "Canaux 1-4"
+
+msgid "Checking online catalog..."
+msgstr "Vérification du catalogue en ligne..."
+
+msgid "Choose Use to insert both macros into the editor."
+msgstr "Choisissez Utiliser pour insérer les deux macros dans l'éditeur."
+
+msgid "Choose color"
+msgstr "Choisir une couleur"
+
+msgid "Command submitted to printer; BMCU confirmation unavailable."
+msgstr "Commande envoyée à l'imprimante ; aucune confirmation du BMCU."
+
+msgid "Could not send signed BMCU-EXT command."
+msgstr "Impossible d'envoyer la commande BMCU-EXT signée."
+
+msgid "Custom LOAD/UNLOAD macros are active."
+msgstr "Les macros LOAD/UNLOAD personnalisées sont actives."
+
+msgid "Custom macros saved for this printer and BMCU unit."
+msgstr "Macros personnalisées enregistrées pour cette imprimante et cette unité BMCU."
+
+msgid "DM Load"
+msgstr "Charger DM"
+
+msgid "Download GitHub macros"
+msgstr "Télécharger les macros GitHub"
+
+msgid "Download ready-made macros from GitHub"
+msgstr "Télécharger les macros prêtes à l'emploi depuis GitHub"
+
+msgid "Downloading selected macro..."
+msgstr "Téléchargement de la macro sélectionnée..."
+
+msgid "Dynamic values"
+msgstr "Valeurs dynamiques"
+
+msgid "Enable a unit and select a channel"
+msgstr "Activez une unité et sélectionnez un canal"
+
+msgid "Enable unit"
+msgstr "Activer l'unité"
+
+msgid "Extrusion and purging"
+msgstr "Extrusion et purge"
+
+msgid "Fast purging pulse length (mm)."
+msgstr "Impulsion de purge rapide (mm)."
+
+msgid "Faster initial filament feed on X1E (mm)."
+msgstr "Partie rapide de l'avance initiale sur X1E (mm)."
+
+msgid "Filament retraction (mm)"
+msgstr "Rétraction du filament (mm)"
+
+msgid "Filament tests"
+msgstr "Tests de filament"
+
+msgid "First channel"
+msgstr "Première chaîne"
+
+msgid "First nozzle purging segment (mm)."
+msgstr "Première partie de la purge de la buse (mm)."
+
+msgid "First retraction stage - removes filament from the toolhead."
+msgstr "Première étape du retrait - retire le filament de la tête d'impression."
+
+msgid "Full Retract"
+msgstr "Rétraction complète"
+
+msgid "GitHub macro catalog updated."
+msgstr "Catalogue de macros GitHub mis à jour."
+
+msgid "GitHub macros"
+msgstr "Macros GitHub"
+
+msgid "GitHub revision %d."
+msgstr "Révision GitHub %d."
+
+msgid "Hardware tested"
+msgstr "Testé sur matériel"
+
+msgid "Initial filament feed length (mm)."
+msgstr "Longueur de l'avance initiale du filament (mm)."
+
+msgid "Invalid BMCU-EXT filament profile."
+msgstr "Profil de filament BMCU-EXT invalide."
+
+msgid "Invalid filament material, color or temperature range."
+msgstr "Matériau, couleur ou plage de température du filament non valide."
+
+msgid "LOAD -> UNLOAD"
+msgstr "LOAD -> UNLOAD"
+
+msgid "LOAD -> UNLOAD -> LOAD -> UNLOAD"
+msgstr "LOAD -> UNLOAD -> LOAD -> UNLOAD"
+
+msgid "LOAD / UNLOAD macros"
+msgstr "Macros LOAD / UNLOAD"
+
+msgid "Loads and retracts the selected filament. Check whether the saved retraction distance is correct."
+msgstr "Charge et retire le filament sélectionné. Vérifiez la distance de retrait enregistrée."
+
+msgid "Loads and unloads the first channel, then loads and unloads the second channel."
+msgstr "Charge et décharge le premier canal, puis charge et décharge le second."
+
+msgid "Local macro catalog is missing or invalid."
+msgstr "Catalogue local manquant ou invalide."
+
+msgid "Macro download failed."
+msgstr "Échec du téléchargement."
+
+msgid "Macros loaded into editor. Save macros to apply."
+msgstr "Macros chargées dans l'éditeur. Enregistrez-les pour les appliquer."
+
+msgid "Macros not available - to be developed."
+msgstr "Macros indisponibles - à développer."
+
+msgid "Material"
+msgstr "Matériau"
+
+msgid "Missing"
+msgstr "Manquant"
+
+msgid "Missing BMCU-EXT configuration."
+msgstr "Configuration BMCU-EXT manquante."
+
+msgid "Newer BMCU-EXT profile is queued; outdated update skipped."
+msgstr "Un profil BMCU-EXT plus récent est en attente ; mise à jour obsolète ignorée."
+
+msgid "Newer bundled macros"
+msgstr "Macros intégrées plus récentes"
+
+msgid "Not assigned"
+msgstr "Non attribué"
+
+msgid "Nozzle number."
+msgstr "Numéro de buse."
+
+msgid "Nozzle temperature (C)."
+msgstr "Température de la buse (°C)."
+
+msgid "Nozzle temperature comes from the assigned project filament (initial layer)."
+msgstr "La température de la buse vient du filament associé au projet (première couche)."
+
+msgid "ON_USE status - filament loaded, printing in this state."
+msgstr "Filament chargé, état pendant l'impression."
+
+msgid "Online catalog not checked."
+msgstr "Catalogue en ligne non vérifié."
+
+msgid "Online catalog unavailable or invalid."
+msgstr "Catalogue en ligne indisponible ou invalide."
+
+msgid "Online macro is missing or invalid."
+msgstr "Macro en ligne absente ou invalide."
+
+msgid "Outdated macros were upgraded to the current bundled version."
+msgstr "Les macros obsolètes ont été remplacées par la version intégrée actuelle."
+
+msgid "Prepared"
+msgstr "Préparé"
+
+msgid "Preparing and sending BMCU-EXT test to the printer..."
+msgstr "Préparation et envoi du test BMCU-EXT à l'imprimante..."
+
+msgid "Printer did not confirm the BMCU-EXT test outcome within five minutes."
+msgstr "L'imprimante n'a pas confirmé le résultat du test BMCU-EXT en cinq minutes."
+
+msgid "Printer reports BMCU-EXT test finished. Check the filament position."
+msgstr "L'imprimante indique la fin du test BMCU-EXT. Vérifiez la position du filament."
+
+msgid "Profile submitted to printer; BMCU acknowledgement unavailable."
+msgstr "Profil envoyé à l'imprimante ; confirmation BMCU indisponible."
+
+msgid "Project filament"
+msgstr "Filament du projet"
+
+msgid "Retraction distance (mm) - set in this panel."
+msgstr "Longueur du retrait (mm) - réglable dans ce panneau."
+
+msgid "Retraction settings will be saved when the test starts."
+msgstr "Les paramètres de retrait seront enregistrés au démarrage du test."
+
+msgid "Retracts filament."
+msgstr "Retire le filament."
+
+msgid "Run test 1"
+msgstr "Lancer le test 1"
+
+msgid "Run test 2"
+msgstr "Lancer le test 2"
+
+msgid "Save LOAD and UNLOAD macros before running a test."
+msgstr "Enregistrez les macros LOAD et UNLOAD avant de lancer un test."
+
+msgid "Save and send"
+msgstr "Enregistrer et envoyer"
+
+msgid "Save macros"
+msgstr "Enregistrer les macros"
+
+msgid "Save settings"
+msgstr "Enregistrer les paramètres"
+
+msgid "Saved locally. Sending M1004 to selected printer..."
+msgstr "Enregistré localement. Envoi de M1004 à l'imprimante sélectionnée..."
+
+msgid "Second channel"
+msgstr "Deuxième canal"
+
+msgid "Second nozzle purging segment (mm)."
+msgstr "Deuxième partie de la purge de la buse (mm)."
+
+msgid "Select a Bambu Lab printer to configure BMCU-EXT."
+msgstr "Sélectionnez une imprimante Bambu Lab pour configurer BMCU-EXT."
+
+msgid "Select a Bambu printer to configure BMCU-EXT."
+msgstr "Sélectionnez une imprimante Bambu pour configurer BMCU-EXT."
+
+msgid "Select a channel above"
+msgstr "Sélectionnez un canal ci-dessus"
+
+msgid "Select a connected Bambu printer first."
+msgstr "Sélectionnez d'abord une imprimante Bambu connectée."
+
+msgid "Select a printer preset matching the connected printer before testing."
+msgstr "Sélectionnez un profil correspondant à l'imprimante connectée avant le test."
+
+msgid "Selected filament channel"
+msgstr "Canal de filament sélectionné"
+
+msgid "Sending BMCU-EXT print configuration..."
+msgstr "Envoi de la configuration d'impression BMCU-EXT..."
+
+msgid "Signed M1004 submitted through Bambu Network. MCU confirmation unavailable."
+msgstr "M1004 signé envoyé via Bambu Network. Confirmation MCU indisponible."
+
+msgid "Slow purging pulse length (mm)."
+msgstr "Impulsion de purge lente (mm)."
+
+msgid "Slower final filament feed on X1E (mm)."
+msgstr "Partie finale lente de l'avance sur X1E (mm)."
+
+msgid "Split Filament (experimental)"
+msgstr "Split Filament (expérimental)"
+
+msgid "Split Filament cannot be enabled: M1004 S4 F0-F3 controls expansion fans."
+msgstr "Impossible d'activer Split Filament : M1004 S4 F0-F3 commande les ventilateurs d'extension."
+
+msgid "Starting BMCU-EXT test on printer..."
+msgstr "Démarrage du test BMCU-EXT sur l'imprimante..."
+
+msgid "Starts feeding filament."
+msgstr "Démarre l'alimentation en filament."
+
+msgid "Stops the feeder."
+msgstr "Arrête le dispositif d'alimentation."
+
+msgid "T%d is already assigned to another BMCU-EXT channel."
+msgstr "T%d est déjà affecté à un autre canal BMCU-EXT."
+
+msgid "Target nozzle"
+msgstr "Buse cible"
+
+msgid "Test 1 - Retraction distance"
+msgstr "Test 1 - Distance de retrait"
+
+msgid "Test 2 - Filament change"
+msgstr "Test 2 - Changement de filament"
+
+msgid "Test 3MF uploaded. Printer acceptance and execution are not yet confirmed."
+msgstr "Fichier 3MF du test envoyé. Acceptation et exécution par l'imprimante non confirmées."
+
+msgid "The BMCU-EXT channel material does not match the project filament. Update the channel in Prepare or Device before printing."
+msgstr "Le matériau du canal BMCU-EXT ne correspond pas au filament du projet. Mettez le canal à jour dans Préparer ou Appareil avant d'imprimer."
+
+msgid "The BMCU-EXT channel nozzle does not match the project filament nozzle. Assign the left or right nozzle in BMCU-EXT and match it in the slicer before printing."
+msgstr "La buse associée au canal BMCU-EXT ne correspond pas à celle du filament du projet. Associez la buse gauche ou droite dans BMCU-EXT et sélectionnez la même dans le trancheur avant l'impression."
+
+msgid "The installed nozzle diameter differs from the active printer preset."
+msgstr "Le diamètre de buse installé diffère du profil actif."
+
+msgid "The printer must be idle or finished before starting a BMCU-EXT test."
+msgstr "L'imprimante doit être inactive ou avoir terminé avant de lancer le test BMCU-EXT."
+
+msgid "The printer will heat the nozzle and physically move filament. Verify the filament path, then start test %d?"
+msgstr "L'imprimante chauffera la buse et déplacera physiquement le filament. Vérifiez le chemin du filament, puis démarrez le test %d ?"
+
+msgid "The selected BMCU-EXT channel is no longer available."
+msgstr "Le canal BMCU-EXT sélectionné n'est plus disponible."
+
+msgid "The test moves filament in the BMCU feeder only. The printer will not heat, cut or extrude. Verify that the filament is not held by the toolhead, then start test %d?"
+msgstr "Ce test déplace le filament uniquement dans le chargeur BMCU. L'imprimante ne chauffe, ne coupe et n'extrude pas. Vérifiez que le filament n'est pas retenu par la tête, puis lancer le test %d ?"
+
+msgid "The test requires a supported Bambu printer and an enabled BMCU unit."
+msgstr "Le test nécessite une imprimante Bambu compatible et une unité BMCU activée."
+
+msgid "Unable to export the printer configuration for the BMCU-EXT test."
+msgstr "Impossible d'exporter la configuration de l'imprimante pour le test BMCU-EXT."
+
+msgid "Unable to read nozzle and extruder settings from the printer preset."
+msgstr "Impossible de lire les réglages de buse et d'extrudeur depuis le profil de l'imprimante."
+
+msgid "Unavailable"
+msgstr "Indisponible"
+
+msgid "Unit settings"
+msgstr "Paramètres des unités"
+
+msgid "Unverified"
+msgstr "Non vérifié"
+
+msgid "Uploading BMCU-EXT test: %d%%"
+msgstr "Envoi du test BMCU-EXT : %d%%"
+
+msgid "Use LOAD and UNLOAD"
+msgstr "Utiliser LOAD et UNLOAD"
+
+msgid "Verification"
+msgstr "Vérification"
+
+msgid "Verified"
+msgstr "Vérifié"
+
+msgid "Wait after retraction (s) - set in this panel."
+msgstr "Attente après le retrait (s) - réglable dans ce panneau."
+
+msgid "Wait for retraction (s)"
+msgstr "Attendre la ou les rétractations"
+
+msgid "Waiting for printer communication..."
+msgstr "En attente de communication avec l'imprimante..."

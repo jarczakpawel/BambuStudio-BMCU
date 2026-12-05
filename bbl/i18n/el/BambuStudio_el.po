@@ -22128,3 +22128,450 @@ msgstr ""
 
 #~ msgid "Reduces prime waste and prints faster. May cause slight color mixing or small surface defects."
 #~ msgstr "Μειώνει τη σπατάλη πλήρωσης και εκτυπώνει πιο γρήγορα. Μπορεί να προκαλέσει ελαφρά ανάμειξη χρωμάτων ή μικρά επιφανειακά ελαττώματα."
+
+msgid "\nFirst LOAD: %s, %d C (project filament)."
+msgstr "\nΠρώτη φόρτωση: %s, %d °C (νήμα έργου)."
+
+msgid "\nSecond LOAD: %s, %d C (project filament)."
+msgstr "\nΔεύτερη φόρτωση: %s, %d °C (νήμα έργου)."
+
+msgid "Additional filament feed: 2 mm when purging is needed."
+msgstr "Επιπλέον προώθηση 2 mm νήματος όταν απαιτείται καθαρισμός."
+
+msgid "Additional filament feed: 5 mm when purging is needed."
+msgstr "Επιπλέον προώθηση 5 mm νήματος όταν απαιτείται καθαρισμός."
+
+msgid "Additional filament feed: 6 mm when purging is needed."
+msgstr "Επιπλέον προώθηση 6 mm νήματος όταν απαιτείται καθαρισμός."
+
+msgid "Assign each tested channel to a project filament with a valid nozzle temperature."
+msgstr "Αντιστοιχίστε κάθε κανάλι δοκιμής σε νήμα του έργου με έγκυρη θερμοκρασία ακροφυσίου."
+
+msgid "Assign this project filament to a BMCU-EXT channel"
+msgstr "Αντιστοίχιση αυτού του νήματος έργου σε κανάλι BMCU-EXT"
+
+msgid "BMCU control"
+msgstr "Έλεγχος BMCU"
+
+msgid "BMCU macro catalog"
+msgstr "Κατάλογος μακροεντολών BMCU"
+
+msgid "BMCU macro help"
+msgstr "Βοήθεια μακροεντολών BMCU"
+
+msgid "BMCU unit number (0-3)."
+msgstr "Αριθμός μονάδας BMCU (0-3)."
+
+msgid "BMCU-EXT 3MF archive generation failed."
+msgstr "Αποτυχία δημιουργίας αρχείου 3MF για τη δοκιμή BMCU-EXT."
+
+msgid "BMCU-EXT Split cannot be safely activated: M1004 S4 F0-F3 also controls extension fans. Disable Split until a separate verified control command and compatible firmware are available."
+msgstr "Το Split δεν μπορεί να ενεργοποιηθεί με ασφάλεια: το M1004 S4 F0-F3 ελέγχει και ανεμιστήρες επέκτασης. Απενεργοποιήστε το Split μέχρι να επαληθευτούν ξεχωριστή εντολή και συμβατό υλικολογισμικό."
+
+msgid "BMCU-EXT print mapping supports one plate at a time. Select a single plate before sending."
+msgstr "Η αντιστοίχιση εκτύπωσης BMCU-EXT υποστηρίζει μία πλάκα κάθε φορά. Επιλέξτε μία πλάκα πριν από την αποστολή."
+
+msgid "BMCU-EXT requires saved LOAD and UNLOAD macros for every used unit."
+msgstr "Το BMCU-EXT απαιτεί αποθηκευμένες μακροεντολές LOAD και UNLOAD για κάθε μονάδα που χρησιμοποιείται."
+
+msgid "BMCU-EXT settings are stored per printer. M1004 uses signed Bambu Network."
+msgstr "Οι ρυθμίσεις BMCU-EXT αποθηκεύονται ανά εκτυπωτή. Το M1004 χρησιμοποιεί υπογεγραμμένο Bambu Network."
+
+msgid "BMCU-EXT settings changed after slicing. Slice the plate again before printing."
+msgstr "Οι ρυθμίσεις BMCU-EXT άλλαξαν μετά την τεμαχιοποίηση. Τεμαχιοποιήστε ξανά την πλάκα πριν από την εκτύπωση."
+
+msgid "BMCU-EXT settings saved."
+msgstr "Οι ρυθμίσεις BMCU-EXT αποθηκεύτηκαν."
+
+msgid "BMCU-EXT test has invalid numeric formatting or unsupported macro placeholders."
+msgstr "Η δοκιμή BMCU-EXT περιέχει μη έγκυρη μορφή αριθμών ή μη υποστηριζόμενες μεταβλητές μακροεντολών."
+
+msgid "BMCU-EXT test paused: printer nozzle settings do not match the slicing file (0500-803C)."
+msgstr "Η δοκιμή BMCU-EXT διακόπηκε προσωρινά: οι ρυθμίσεις ακροφυσίου δεν ταιριάζουν με το αρχείο τεμαχιοποίησης (0500-803C)."
+
+msgid "BMCU-EXT test stopped by printer: "
+msgstr "Η δοκιμή BMCU-EXT σταμάτησε από τον εκτυπωτή: "
+
+msgid "BMCU-EXT test upload/start failed: "
+msgstr "Αποτυχία μεταφόρτωσης ή έναρξης της δοκιμής BMCU-EXT: "
+
+msgid "BMCU-EXT units saved for this printer. Filament profiles use Bambu Network."
+msgstr "Οι μονάδες BMCU-EXT αποθηκεύτηκαν για αυτόν τον εκτυπωτή. Τα προφίλ νήματος χρησιμοποιούν Bambu Network."
+
+msgid "BMCU-EXT: Configure and save the selected channel before printing."
+msgstr "BMCU-EXT: ρυθμίστε και αποθηκεύστε το επιλεγμένο κανάλι πριν από την εκτύπωση."
+
+msgid "BMCU-EXT: Invalid selected channel profile."
+msgstr "BMCU-EXT: μη έγκυρο προφίλ επιλεγμένου καναλιού."
+
+msgid "BMCU-EXT: Invalid temperature range on the selected channel."
+msgstr "BMCU-EXT: μη έγκυρο εύρος θερμοκρασίας επιλεγμένου καναλιού."
+
+msgid "BMCU-EXT: unsupported material, color or temperature for T"
+msgstr "BMCU-EXT: μη υποστηριζόμενο υλικό, χρώμα ή θερμοκρασία για T"
+
+msgid "Bambu Network did not accept M1004. Profile saved locally."
+msgstr "Το Bambu Network δεν δέχτηκε το M1004. Το προφίλ αποθηκεύτηκε τοπικά."
+
+msgid "Bundled revision %d is newer than GitHub revision %d."
+msgstr "Η ενσωματωμένη αναθεώρηση %d είναι νεότερη από την αναθεώρηση GitHub %d."
+
+msgid "Cannot assign this filament to the selected BMCU-EXT channel."
+msgstr "Αυτό το νήμα δεν μπορεί να αντιστοιχιστεί στο επιλεγμένο κανάλι BMCU-EXT."
+
+msgid "Cannot create BMCU-EXT test directory or temporary file."
+msgstr "Δεν είναι δυνατή η δημιουργία φακέλου δοκιμής BMCU-EXT ή προσωρινού αρχείου."
+
+msgid "Cannot read the installed nozzle diameter. Reconnect the printer before testing."
+msgstr "Δεν είναι δυνατή η ανάγνωση της διαμέτρου εγκατεστημένου ακροφυσίου. Επανασυνδέστε τον εκτυπωτή πριν από τη δοκιμή."
+
+msgid "Cannot start macro download."
+msgstr "Δεν είναι δυνατή η έναρξη λήψης μακροεντολής."
+
+msgid "Cannot start online catalog check."
+msgstr "Δεν είναι δυνατή η έναρξη ελέγχου του διαδικτυακού καταλόγου."
+
+msgid "Change filament material and color in Prepare."
+msgstr "Αλλάξτε το υλικό και το χρώμα νήματος στην Προετοιμασία."
+
+msgid "Channel"
+msgstr "Κανάλι"
+
+msgid "Channel number (0-3)."
+msgstr "Αριθμός καναλιού (0-3)."
+
+msgid "Channels 1-4"
+msgstr "Κανάλια 1-4"
+
+msgid "Checking online catalog..."
+msgstr "Έλεγχος διαδικτυακού καταλόγου..."
+
+msgid "Choose Use to insert both macros into the editor."
+msgstr "Επιλέξτε Χρήση για να εισαγάγετε και τις δύο μακροεντολές στον επεξεργαστή."
+
+msgid "Choose color"
+msgstr "Επιλογή χρώματος"
+
+msgid "Command submitted to printer; BMCU confirmation unavailable."
+msgstr "Η εντολή στάλθηκε στον εκτυπωτή, χωρίς διαθέσιμη επιβεβαίωση BMCU."
+
+msgid "Could not send signed BMCU-EXT command."
+msgstr "Δεν ήταν δυνατή η αποστολή υπογεγραμμένης εντολής BMCU-EXT."
+
+msgid "Custom LOAD/UNLOAD macros are active."
+msgstr "Οι προσαρμοσμένες μακροεντολές LOAD/UNLOAD είναι ενεργές."
+
+msgid "Custom macros saved for this printer and BMCU unit."
+msgstr "Οι προσαρμοσμένες μακροεντολές αποθηκεύτηκαν για αυτόν τον εκτυπωτή και τη μονάδα BMCU."
+
+msgid "DM Load"
+msgstr "Φόρτωση DM"
+
+msgid "Download GitHub macros"
+msgstr "Λήψη μακροεντολών GitHub"
+
+msgid "Download ready-made macros from GitHub"
+msgstr "Λήψη έτοιμων μακροεντολών από το GitHub"
+
+msgid "Downloading selected macro..."
+msgstr "Λήψη επιλεγμένης μακροεντολής..."
+
+msgid "Dynamic values"
+msgstr "Δυναμικές τιμές"
+
+msgid "Enable a unit and select a channel"
+msgstr "Ενεργοποιήστε μια μονάδα και επιλέξτε κανάλι"
+
+msgid "Enable unit"
+msgstr "Ενεργοποίηση μονάδας"
+
+msgid "Extrusion and purging"
+msgstr "Εξώθηση και καθαρισμός"
+
+msgid "Fast purging pulse length (mm)."
+msgstr "Μήκος γρήγορου παλμού καθαρισμού (mm)."
+
+msgid "Faster initial filament feed on X1E (mm)."
+msgstr "Γρήγορο τμήμα αρχικής προώθησης νήματος στο X1E (mm)."
+
+msgid "Filament retraction (mm)"
+msgstr "Απόσυρση νήματος (mm)"
+
+msgid "Filament tests"
+msgstr "Δοκιμές νήματος"
+
+msgid "First channel"
+msgstr "Πρώτο κανάλι"
+
+msgid "First nozzle purging segment (mm)."
+msgstr "Πρώτο τμήμα καθαρισμού ακροφυσίου (mm)."
+
+msgid "First retraction stage - removes filament from the toolhead."
+msgstr "Πρώτο στάδιο απόσυρσης - απομακρύνει το νήμα από την κεφαλή εκτύπωσης."
+
+msgid "Full Retract"
+msgstr "Πλήρης απόσυρση"
+
+msgid "GitHub macro catalog updated."
+msgstr "Ο κατάλογος μακροεντολών GitHub ενημερώθηκε."
+
+msgid "GitHub macros"
+msgstr "Μακροεντολές GitHub"
+
+msgid "GitHub revision %d."
+msgstr "Αναθεώρηση GitHub %d."
+
+msgid "Hardware tested"
+msgstr "Δοκιμασμένο σε συσκευή"
+
+msgid "Initial filament feed length (mm)."
+msgstr "Μήκος αρχικής προώθησης νήματος (mm)."
+
+msgid "Invalid BMCU-EXT filament profile."
+msgstr "Μη έγκυρο προφίλ νήματος BMCU-EXT."
+
+msgid "Invalid filament material, color or temperature range."
+msgstr "Μη έγκυρο υλικό, χρώμα ή εύρος θερμοκρασίας νήματος."
+
+msgid "LOAD -> UNLOAD"
+msgstr "LOAD -> UNLOAD"
+
+msgid "LOAD -> UNLOAD -> LOAD -> UNLOAD"
+msgstr "LOAD -> UNLOAD -> LOAD -> UNLOAD"
+
+msgid "LOAD / UNLOAD macros"
+msgstr "Μακροεντολές LOAD / UNLOAD"
+
+msgid "Loads and retracts the selected filament. Check whether the saved retraction distance is correct."
+msgstr "Φορτώνει και αποσύρει το επιλεγμένο νήμα. Ελέγξτε την αποθηκευμένη απόσταση απόσυρσης."
+
+msgid "Loads and unloads the first channel, then loads and unloads the second channel."
+msgstr "Φορτώνει και εκφορτώνει το πρώτο κανάλι, και στη συνέχεια το δεύτερο."
+
+msgid "Local macro catalog is missing or invalid."
+msgstr "Ο τοπικός κατάλογος μακροεντολών λείπει ή δεν είναι έγκυρος."
+
+msgid "Macro download failed."
+msgstr "Η λήψη μακροεντολής απέτυχε."
+
+msgid "Macros loaded into editor. Save macros to apply."
+msgstr "Οι μακροεντολές φορτώθηκαν στον επεξεργαστή. Αποθηκεύστε τις για εφαρμογή."
+
+msgid "Macros not available - to be developed."
+msgstr "Οι μακροεντολές δεν είναι διαθέσιμες - πρέπει να αναπτυχθούν."
+
+msgid "Material"
+msgstr "Υλικό"
+
+msgid "Missing"
+msgstr "Λείπει"
+
+msgid "Missing BMCU-EXT configuration."
+msgstr "Λείπει η διαμόρφωση BMCU-EXT."
+
+msgid "Newer BMCU-EXT profile is queued; outdated update skipped."
+msgstr "Νεότερο προφίλ BMCU-EXT βρίσκεται στην ουρά, παραλείφθηκε η παλιά ενημέρωση."
+
+msgid "Newer bundled macros"
+msgstr "Νεότερες ενσωματωμένες μακροεντολές"
+
+msgid "Not assigned"
+msgstr "Δεν έχει αντιστοιχιστεί"
+
+msgid "Nozzle number."
+msgstr "Αριθμός ακροφυσίου."
+
+msgid "Nozzle temperature (C)."
+msgstr "Θερμοκρασία ακροφυσίου (°C)."
+
+msgid "Nozzle temperature comes from the assigned project filament (initial layer)."
+msgstr "Η θερμοκρασία ακροφυσίου προέρχεται από το αντιστοιχισμένο νήμα έργου (πρώτη στρώση)."
+
+msgid "ON_USE status - filament loaded, printing in this state."
+msgstr "Νήμα φορτωμένο, κατάσταση κατά την εκτύπωση."
+
+msgid "Online catalog not checked."
+msgstr "Ο διαδικτυακός κατάλογος δεν έχει ελεγχθεί."
+
+msgid "Online catalog unavailable or invalid."
+msgstr "Ο διαδικτυακός κατάλογος δεν είναι διαθέσιμος ή δεν είναι έγκυρος."
+
+msgid "Online macro is missing or invalid."
+msgstr "Η διαδικτυακή μακροεντολή λείπει ή δεν είναι έγκυρη."
+
+msgid "Outdated macros were upgraded to the current bundled version."
+msgstr "Οι παλιές μακροεντολές ενημερώθηκαν στην τρέχουσα ενσωματωμένη έκδοση."
+
+msgid "Prepared"
+msgstr "Έτοιμο"
+
+msgid "Preparing and sending BMCU-EXT test to the printer..."
+msgstr "Προετοιμασία και αποστολή της δοκιμής BMCU-EXT στον εκτυπωτή..."
+
+msgid "Printer did not confirm the BMCU-EXT test outcome within five minutes."
+msgstr "Ο εκτυπωτής δεν επιβεβαίωσε το αποτέλεσμα της δοκιμής BMCU-EXT εντός πέντε λεπτών."
+
+msgid "Printer reports BMCU-EXT test finished. Check the filament position."
+msgstr "Ο εκτυπωτής αναφέρει ότι η δοκιμή BMCU-EXT ολοκληρώθηκε. Ελέγξτε τη θέση του νήματος."
+
+msgid "Profile submitted to printer; BMCU acknowledgement unavailable."
+msgstr "Το προφίλ στάλθηκε στον εκτυπωτή, χωρίς διαθέσιμη επιβεβαίωση BMCU."
+
+msgid "Project filament"
+msgstr "Νήμα έργου"
+
+msgid "Retraction distance (mm) - set in this panel."
+msgstr "Απόσταση απόσυρσης (mm) - ρυθμίζεται σε αυτόν τον πίνακα."
+
+msgid "Retraction settings will be saved when the test starts."
+msgstr "Οι ρυθμίσεις απόσυρσης θα αποθηκευτούν κατά την έναρξη της δοκιμής."
+
+msgid "Retracts filament."
+msgstr "Αποσύρει το νήμα."
+
+msgid "Run test 1"
+msgstr "Εκτέλεση δοκιμής 1"
+
+msgid "Run test 2"
+msgstr "Εκτέλεση δοκιμής 2"
+
+msgid "Save LOAD and UNLOAD macros before running a test."
+msgstr "Αποθηκεύστε τις μακροεντολές LOAD και UNLOAD πριν από τη δοκιμή."
+
+msgid "Save and send"
+msgstr "Αποθήκευση και αποστολή"
+
+msgid "Save macros"
+msgstr "Αποθήκευση μακροεντολών"
+
+msgid "Save settings"
+msgstr "Αποθήκευση ρυθμίσεων"
+
+msgid "Saved locally. Sending M1004 to selected printer..."
+msgstr "Αποθηκεύτηκε τοπικά. Αποστολή M1004 στον επιλεγμένο εκτυπωτή..."
+
+msgid "Second channel"
+msgstr "Δεύτερο κανάλι"
+
+msgid "Second nozzle purging segment (mm)."
+msgstr "Δεύτερο τμήμα καθαρισμού ακροφυσίου (mm)."
+
+msgid "Select a Bambu Lab printer to configure BMCU-EXT."
+msgstr "Επιλέξτε εκτυπωτή Bambu Lab για διαμόρφωση του BMCU-EXT."
+
+msgid "Select a Bambu printer to configure BMCU-EXT."
+msgstr "Επιλέξτε εκτυπωτή Bambu για διαμόρφωση του BMCU-EXT."
+
+msgid "Select a channel above"
+msgstr "Επιλέξτε ένα κανάλι παραπάνω"
+
+msgid "Select a connected Bambu printer first."
+msgstr "Επιλέξτε πρώτα έναν συνδεδεμένο εκτυπωτή Bambu."
+
+msgid "Select a printer preset matching the connected printer before testing."
+msgstr "Πριν από τη δοκιμή επιλέξτε προφίλ που ταιριάζει στον συνδεδεμένο εκτυπωτή."
+
+msgid "Selected filament channel"
+msgstr "Επιλεγμένο κανάλι νήματος"
+
+msgid "Sending BMCU-EXT print configuration..."
+msgstr "Αποστολή διαμόρφωσης εκτύπωσης BMCU-EXT..."
+
+msgid "Signed M1004 submitted through Bambu Network. MCU confirmation unavailable."
+msgstr "Υπογεγραμμένο M1004 στάλθηκε μέσω Bambu Network. Η επιβεβαίωση MCU δεν είναι διαθέσιμη."
+
+msgid "Slow purging pulse length (mm)."
+msgstr "Μήκος αργού παλμού καθαρισμού (mm)."
+
+msgid "Slower final filament feed on X1E (mm)."
+msgstr "Αργό τελικό τμήμα προώθησης στο X1E (mm)."
+
+msgid "Split Filament (experimental)"
+msgstr "Split Filament (πειραματικό)"
+
+msgid "Split Filament cannot be enabled: M1004 S4 F0-F3 controls expansion fans."
+msgstr "Το Split Filament δεν μπορεί να ενεργοποιηθεί: το M1004 S4 F0-F3 ελέγχει ανεμιστήρες επέκτασης."
+
+msgid "Starting BMCU-EXT test on printer..."
+msgstr "Έναρξη δοκιμής BMCU-EXT στον εκτυπωτή..."
+
+msgid "Starts feeding filament."
+msgstr "Ξεκινά την προώθηση νήματος."
+
+msgid "Stops the feeder."
+msgstr "Σταματά τον τροφοδότη."
+
+msgid "T%d is already assigned to another BMCU-EXT channel."
+msgstr "Το T%d έχει ήδη αντιστοιχιστεί σε άλλο κανάλι BMCU-EXT."
+
+msgid "Target nozzle"
+msgstr "Ακροφύσιο στόχος"
+
+msgid "Test 1 - Retraction distance"
+msgstr "Δοκιμή 1 - Απόσταση απόσυρσης"
+
+msgid "Test 2 - Filament change"
+msgstr "Δοκιμή 2 - Αλλαγή νήματος"
+
+msgid "Test 3MF uploaded. Printer acceptance and execution are not yet confirmed."
+msgstr "Το δοκιμαστικό αρχείο 3MF μεταφορτώθηκε. Η αποδοχή και εκτέλεση από τον εκτυπωτή δεν έχουν επιβεβαιωθεί."
+
+msgid "The BMCU-EXT channel material does not match the project filament. Update the channel in Prepare or Device before printing."
+msgstr "Το υλικό του καναλιού BMCU-EXT δεν ταιριάζει με το νήμα έργου. Ενημερώστε το κανάλι στην Προετοιμασία ή στη Συσκευή πριν από την εκτύπωση."
+
+msgid "The BMCU-EXT channel nozzle does not match the project filament nozzle. Assign the left or right nozzle in BMCU-EXT and match it in the slicer before printing."
+msgstr "Το ακροφύσιο του καναλιού BMCU-EXT δεν ταιριάζει με το ακροφύσιο του νήματος έργου. Ορίστε αριστερό ή δεξί ακροφύσιο στο BMCU-EXT και αντιστοιχίστε το στον τεμαχιστή πριν από την εκτύπωση."
+
+msgid "The installed nozzle diameter differs from the active printer preset."
+msgstr "Η διάμετρος του εγκατεστημένου ακροφυσίου διαφέρει από το ενεργό προφίλ εκτυπωτή."
+
+msgid "The printer must be idle or finished before starting a BMCU-EXT test."
+msgstr "Ο εκτυπωτής πρέπει να είναι αδρανής ή να έχει ολοκληρώσει την εκτύπωση πριν από τη δοκιμή BMCU-EXT."
+
+msgid "The printer will heat the nozzle and physically move filament. Verify the filament path, then start test %d?"
+msgstr "Ο εκτυπωτής θα θερμάνει το ακροφύσιο και θα μετακινήσει το νήμα. Ελέγξτε τη διαδρομή του νήματος και ξεκινήστε τη δοκιμή %d;"
+
+msgid "The selected BMCU-EXT channel is no longer available."
+msgstr "Το επιλεγμένο κανάλι BMCU-EXT δεν είναι πλέον διαθέσιμο."
+
+msgid "The test moves filament in the BMCU feeder only. The printer will not heat, cut or extrude. Verify that the filament is not held by the toolhead, then start test %d?"
+msgstr "Η δοκιμή μετακινεί νήμα μόνο στον τροφοδότη BMCU. Ο εκτυπωτής δεν θερμαίνει, δεν κόβει και δεν εξωθεί. Βεβαιωθείτε ότι το νήμα δεν συγκρατείται στην κεφαλή και ξεκινήστε τη δοκιμή %d;"
+
+msgid "The test requires a supported Bambu printer and an enabled BMCU unit."
+msgstr "Η δοκιμή απαιτεί συμβατό εκτυπωτή Bambu και ενεργοποιημένη μονάδα BMCU."
+
+msgid "Unable to export the printer configuration for the BMCU-EXT test."
+msgstr "Δεν είναι δυνατή η εξαγωγή διαμόρφωσης εκτυπωτή για τη δοκιμή BMCU-EXT."
+
+msgid "Unable to read nozzle and extruder settings from the printer preset."
+msgstr "Δεν είναι δυνατή η ανάγνωση των ρυθμίσεων ακροφυσίου και εξωθητή από το προφίλ εκτυπωτή."
+
+msgid "Unavailable"
+msgstr "Μη διαθέσιμο"
+
+msgid "Unit settings"
+msgstr "Ρυθμίσεις μονάδας"
+
+msgid "Unverified"
+msgstr "Μη επαληθευμένο"
+
+msgid "Uploading BMCU-EXT test: %d%%"
+msgstr "Μεταφόρτωση δοκιμής BMCU-EXT: %d%%"
+
+msgid "Use LOAD and UNLOAD"
+msgstr "Χρήση LOAD και UNLOAD"
+
+msgid "Verification"
+msgstr "Επαλήθευση"
+
+msgid "Verified"
+msgstr "Επαληθευμένο"
+
+msgid "Wait after retraction (s) - set in this panel."
+msgstr "Αναμονή μετά την απόσυρση (s) - ρυθμίζεται σε αυτόν τον πίνακα."
+
+msgid "Wait for retraction (s)"
+msgstr "Αναμονή απόσυρσης (s)"
+
+msgid "Waiting for printer communication..."
+msgstr "Αναμονή επικοινωνίας με τον εκτυπωτή..."

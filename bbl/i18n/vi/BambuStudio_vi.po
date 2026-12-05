@@ -22109,3 +22109,450 @@ msgstr ""
 
 #~ msgid "Reduces prime waste and prints faster. May cause slight color mixing or small surface defects."
 #~ msgstr "Giảm lãng phí vật liệu đùn mồi và in nhanh hơn. Có thể gây lẫn màu nhẹ hoặc các khuyết tật nhỏ trên bề mặt."
+
+msgid "\nFirst LOAD: %s, %d C (project filament)."
+msgstr "\nLần nạp đầu tiên: %s, %d °C (nhựa in của dự án)."
+
+msgid "\nSecond LOAD: %s, %d C (project filament)."
+msgstr "\nLần nạp thứ hai: %s, %d °C (nhựa in của dự án)."
+
+msgid "Additional filament feed: 2 mm when purging is needed."
+msgstr "Cấp thêm 2 mm nhựa in khi cần làm sạch."
+
+msgid "Additional filament feed: 5 mm when purging is needed."
+msgstr "Cấp thêm 5 mm nhựa in khi cần làm sạch."
+
+msgid "Additional filament feed: 6 mm when purging is needed."
+msgstr "Cấp thêm 6 mm nhựa in khi cần làm sạch."
+
+msgid "Assign each tested channel to a project filament with a valid nozzle temperature."
+msgstr "Gán cho mỗi kênh thử nghiệm một loại nhựa trong dự án với nhiệt độ đầu phun hợp lệ."
+
+msgid "Assign this project filament to a BMCU-EXT channel"
+msgstr "Gán sợi nhựa dự án này cho một kênh BMCU-EXT"
+
+msgid "BMCU control"
+msgstr "Điều khiển BMCU"
+
+msgid "BMCU macro catalog"
+msgstr "Danh mục macro BMCU"
+
+msgid "BMCU macro help"
+msgstr "Trợ giúp macro BMCU"
+
+msgid "BMCU unit number (0-3)."
+msgstr "Số thiết bị BMCU (0-3)."
+
+msgid "BMCU-EXT 3MF archive generation failed."
+msgstr "Không thể tạo tệp 3MF cho bài kiểm tra BMCU-EXT."
+
+msgid "BMCU-EXT Split cannot be safely activated: M1004 S4 F0-F3 also controls extension fans. Disable Split until a separate verified control command and compatible firmware are available."
+msgstr "Không thể bật Split an toàn: M1004 S4 F0-F3 cũng điều khiển quạt mở rộng. Tắt Split cho đến khi xác minh lệnh riêng và firmware tương thích."
+
+msgid "BMCU-EXT print mapping supports one plate at a time. Select a single plate before sending."
+msgstr "Ánh xạ in BMCU-EXT chỉ hỗ trợ một bàn in mỗi lần. Chọn một bàn in trước khi gửi."
+
+msgid "BMCU-EXT requires saved LOAD and UNLOAD macros for every used unit."
+msgstr "BMCU-EXT yêu cầu macro LOAD và UNLOAD đã lưu cho từng bộ đang sử dụng."
+
+msgid "BMCU-EXT settings are stored per printer. M1004 uses signed Bambu Network."
+msgstr "Cài đặt BMCU-EXT được lưu riêng cho từng máy in. M1004 sử dụng Bambu Network có chữ ký."
+
+msgid "BMCU-EXT settings changed after slicing. Slice the plate again before printing."
+msgstr "Cài đặt BMCU-EXT đã thay đổi sau khi cắt lớp. Hãy cắt lớp lại trước khi in."
+
+msgid "BMCU-EXT settings saved."
+msgstr "Đã lưu cài đặt BMCU-EXT."
+
+msgid "BMCU-EXT test has invalid numeric formatting or unsupported macro placeholders."
+msgstr "Bài kiểm tra BMCU-EXT có định dạng số không hợp lệ hoặc biến macro không được hỗ trợ."
+
+msgid "BMCU-EXT test paused: printer nozzle settings do not match the slicing file (0500-803C)."
+msgstr "Đã tạm dừng bài kiểm tra BMCU-EXT: cài đặt đầu phun không khớp với tệp đã cắt lớp (0500-803C)."
+
+msgid "BMCU-EXT test stopped by printer: "
+msgstr "Máy in đã dừng bài kiểm tra BMCU-EXT: "
+
+msgid "BMCU-EXT test upload/start failed: "
+msgstr "Tải lên hoặc khởi động bài kiểm tra BMCU-EXT thất bại: "
+
+msgid "BMCU-EXT units saved for this printer. Filament profiles use Bambu Network."
+msgstr "Đã lưu thiết bị BMCU-EXT cho máy in này. Hồ sơ nhựa in sử dụng Bambu Network."
+
+msgid "BMCU-EXT: Configure and save the selected channel before printing."
+msgstr "BMCU-EXT: cấu hình và lưu kênh đã chọn trước khi in."
+
+msgid "BMCU-EXT: Invalid selected channel profile."
+msgstr "BMCU-EXT: hồ sơ của kênh đã chọn không hợp lệ."
+
+msgid "BMCU-EXT: Invalid temperature range on the selected channel."
+msgstr "BMCU-EXT: khoảng nhiệt độ của kênh đã chọn không hợp lệ."
+
+msgid "BMCU-EXT: unsupported material, color or temperature for T"
+msgstr "BMCU-EXT: vật liệu, màu hoặc nhiệt độ không được hỗ trợ cho T"
+
+msgid "Bambu Network did not accept M1004. Profile saved locally."
+msgstr "Bambu Network không chấp nhận M1004. Đã lưu hồ sơ cục bộ."
+
+msgid "Bundled revision %d is newer than GitHub revision %d."
+msgstr "Bản tích hợp %d mới hơn bản GitHub %d."
+
+msgid "Cannot assign this filament to the selected BMCU-EXT channel."
+msgstr "Không thể gán nhựa in này cho kênh BMCU-EXT đã chọn."
+
+msgid "Cannot create BMCU-EXT test directory or temporary file."
+msgstr "Không thể tạo thư mục thử nghiệm BMCU-EXT hoặc tệp tạm."
+
+msgid "Cannot read the installed nozzle diameter. Reconnect the printer before testing."
+msgstr "Không thể đọc đường kính đầu phun đang lắp. Kết nối lại máy in trước khi thử nghiệm."
+
+msgid "Cannot start macro download."
+msgstr "Không thể bắt đầu tải macro."
+
+msgid "Cannot start online catalog check."
+msgstr "Không thể bắt đầu kiểm tra trực tuyến."
+
+msgid "Change filament material and color in Prepare."
+msgstr "Đổi vật liệu và màu nhựa in trong mục Chuẩn bị."
+
+msgid "Channel"
+msgstr "Kênh"
+
+msgid "Channel number (0-3)."
+msgstr "Số kênh (0-3)."
+
+msgid "Channels 1-4"
+msgstr "Kênh 1-4"
+
+msgid "Checking online catalog..."
+msgstr "Đang kiểm tra danh mục trực tuyến..."
+
+msgid "Choose Use to insert both macros into the editor."
+msgstr "Chọn Sử dụng để chèn cả hai macro vào trình chỉnh sửa."
+
+msgid "Choose color"
+msgstr "Chọn màu"
+
+msgid "Command submitted to printer; BMCU confirmation unavailable."
+msgstr "Đã gửi lệnh tới máy in; chưa có xác nhận từ BMCU."
+
+msgid "Could not send signed BMCU-EXT command."
+msgstr "Không thể gửi lệnh BMCU-EXT đã ký."
+
+msgid "Custom LOAD/UNLOAD macros are active."
+msgstr "Các macro LOAD/UNLOAD tùy chỉnh đang hoạt động."
+
+msgid "Custom macros saved for this printer and BMCU unit."
+msgstr "Đã lưu macro tùy chỉnh cho máy in và bộ BMCU này."
+
+msgid "DM Load"
+msgstr "Nạp DM"
+
+msgid "Download GitHub macros"
+msgstr "Lấy macro từ GitHub"
+
+msgid "Download ready-made macros from GitHub"
+msgstr "Tải các macro có sẵn từ GitHub"
+
+msgid "Downloading selected macro..."
+msgstr "Đang lấy macro đã chọn..."
+
+msgid "Dynamic values"
+msgstr "Giá trị động"
+
+msgid "Enable a unit and select a channel"
+msgstr "Bật bộ cấp và chọn kênh"
+
+msgid "Enable unit"
+msgstr "Bật thiết bị"
+
+msgid "Extrusion and purging"
+msgstr "Đùn nhựa và làm sạch"
+
+msgid "Fast purging pulse length (mm)."
+msgstr "Xung làm sạch nhanh (mm)."
+
+msgid "Faster initial filament feed on X1E (mm)."
+msgstr "Phần cấp nhựa nhanh lúc đầu trên X1E (mm)."
+
+msgid "Filament retraction (mm)"
+msgstr "Độ rút sợi tóc (mm)"
+
+msgid "Filament tests"
+msgstr "Kiểm tra nhựa in"
+
+msgid "First channel"
+msgstr "Kênh đầu tiên"
+
+msgid "First nozzle purging segment (mm)."
+msgstr "Phần làm sạch đầu phun thứ nhất (mm)."
+
+msgid "First retraction stage - removes filament from the toolhead."
+msgstr "Giai đoạn rút đầu tiên - kéo nhựa in ra khỏi đầu in."
+
+msgid "Full Retract"
+msgstr "Rút hoàn toàn"
+
+msgid "GitHub macro catalog updated."
+msgstr "Đã cập nhật danh mục macro GitHub."
+
+msgid "GitHub macros"
+msgstr "Macro GitHub"
+
+msgid "GitHub revision %d."
+msgstr "Bản GitHub %d."
+
+msgid "Hardware tested"
+msgstr "Đã thử trên phần cứng"
+
+msgid "Initial filament feed length (mm)."
+msgstr "Chiều dài cấp nhựa ban đầu (mm)."
+
+msgid "Invalid BMCU-EXT filament profile."
+msgstr "Hồ sơ nhựa in BMCU-EXT không hợp lệ."
+
+msgid "Invalid filament material, color or temperature range."
+msgstr "Vật liệu, màu sắc hoặc dải nhiệt độ sợi nhựa không hợp lệ."
+
+msgid "LOAD -> UNLOAD"
+msgstr "LOAD -> UNLOAD"
+
+msgid "LOAD -> UNLOAD -> LOAD -> UNLOAD"
+msgstr "LOAD -> UNLOAD -> LOAD -> UNLOAD"
+
+msgid "LOAD / UNLOAD macros"
+msgstr "Macro LOAD / UNLOAD"
+
+msgid "Loads and retracts the selected filament. Check whether the saved retraction distance is correct."
+msgstr "Nạp và rút nhựa đã chọn. Kiểm tra khoảng cách rút đã lưu."
+
+msgid "Loads and unloads the first channel, then loads and unloads the second channel."
+msgstr "Nạp và rút nhựa ở kênh đầu tiên, sau đó nạp và rút ở kênh thứ hai."
+
+msgid "Local macro catalog is missing or invalid."
+msgstr "Thiếu danh mục macro cục bộ hoặc dữ liệu không hợp lệ."
+
+msgid "Macro download failed."
+msgstr "Không thể tải macro."
+
+msgid "Macros loaded into editor. Save macros to apply."
+msgstr "Đã nạp macro vào trình chỉnh sửa. Lưu để áp dụng."
+
+msgid "Macros not available - to be developed."
+msgstr "Chưa có macro - cần phát triển."
+
+msgid "Material"
+msgstr "Vật liệu"
+
+msgid "Missing"
+msgstr "Thiếu"
+
+msgid "Missing BMCU-EXT configuration."
+msgstr "Thiếu cấu hình BMCU-EXT."
+
+msgid "Newer BMCU-EXT profile is queued; outdated update skipped."
+msgstr "Hồ sơ BMCU-EXT mới hơn đang chờ; đã bỏ qua bản cập nhật cũ."
+
+msgid "Newer bundled macros"
+msgstr "Các macro tích hợp mới hơn"
+
+msgid "Not assigned"
+msgstr "Chưa gán"
+
+msgid "Nozzle number."
+msgstr "Số đầu phun."
+
+msgid "Nozzle temperature (C)."
+msgstr "Nhiệt độ đầu phun (°C)."
+
+msgid "Nozzle temperature comes from the assigned project filament (initial layer)."
+msgstr "Nhiệt độ đầu phun lấy từ nhựa in đã gán trong dự án (lớp đầu tiên)."
+
+msgid "ON_USE status - filament loaded, printing in this state."
+msgstr "Nhựa in đã được nạp, trạng thái sử dụng trong khi in."
+
+msgid "Online catalog not checked."
+msgstr "Chưa kiểm tra danh mục trực tuyến."
+
+msgid "Online catalog unavailable or invalid."
+msgstr "Danh mục trực tuyến không có hoặc không hợp lệ."
+
+msgid "Online macro is missing or invalid."
+msgstr "Macro trực tuyến không có hoặc không hợp lệ."
+
+msgid "Outdated macros were upgraded to the current bundled version."
+msgstr "Các macro cũ đã được cập nhật lên bản tích hợp hiện tại."
+
+msgid "Prepared"
+msgstr "Đã chuẩn bị"
+
+msgid "Preparing and sending BMCU-EXT test to the printer..."
+msgstr "Đang chuẩn bị và gửi bài kiểm tra BMCU-EXT tới máy in..."
+
+msgid "Printer did not confirm the BMCU-EXT test outcome within five minutes."
+msgstr "Máy in chưa xác nhận kết quả kiểm tra BMCU-EXT trong vòng năm phút."
+
+msgid "Printer reports BMCU-EXT test finished. Check the filament position."
+msgstr "Máy in báo đã hoàn tất kiểm tra BMCU-EXT. Kiểm tra vị trí nhựa in."
+
+msgid "Profile submitted to printer; BMCU acknowledgement unavailable."
+msgstr "Đã gửi hồ sơ tới máy in; chưa có xác nhận từ BMCU."
+
+msgid "Project filament"
+msgstr "Sợi nhựa của dự án"
+
+msgid "Retraction distance (mm) - set in this panel."
+msgstr "Khoảng cách rút (mm) - đặt trong bảng này."
+
+msgid "Retraction settings will be saved when the test starts."
+msgstr "Cài đặt rút nhựa sẽ được lưu khi bắt đầu kiểm tra."
+
+msgid "Retracts filament."
+msgstr "Rút nhựa in."
+
+msgid "Run test 1"
+msgstr "Chạy kiểm tra 1"
+
+msgid "Run test 2"
+msgstr "Chạy kiểm tra 2"
+
+msgid "Save LOAD and UNLOAD macros before running a test."
+msgstr "Lưu macro LOAD và UNLOAD trước khi bắt đầu kiểm tra."
+
+msgid "Save and send"
+msgstr "Lưu và gửi"
+
+msgid "Save macros"
+msgstr "Lưu macro"
+
+msgid "Save settings"
+msgstr "Lưu cài đặt"
+
+msgid "Saved locally. Sending M1004 to selected printer..."
+msgstr "Đã lưu cục bộ. Đang gửi M1004 đến máy in được chọn..."
+
+msgid "Second channel"
+msgstr "Kênh thứ hai"
+
+msgid "Second nozzle purging segment (mm)."
+msgstr "Phần làm sạch đầu phun thứ hai (mm)."
+
+msgid "Select a Bambu Lab printer to configure BMCU-EXT."
+msgstr "Chọn máy in Bambu Lab để cấu hình BMCU-EXT."
+
+msgid "Select a Bambu printer to configure BMCU-EXT."
+msgstr "Chọn máy in Bambu để cấu hình BMCU-EXT."
+
+msgid "Select a channel above"
+msgstr "Chọn một kênh ở phía trên"
+
+msgid "Select a connected Bambu printer first."
+msgstr "Trước tiên hãy chọn một máy in Bambu đang kết nối."
+
+msgid "Select a printer preset matching the connected printer before testing."
+msgstr "Chọn hồ sơ máy in khớp với máy đang kết nối trước khi thử nghiệm."
+
+msgid "Selected filament channel"
+msgstr "Kênh sợi nhựa đã chọn"
+
+msgid "Sending BMCU-EXT print configuration..."
+msgstr "Đang gửi cấu hình in BMCU-EXT..."
+
+msgid "Signed M1004 submitted through Bambu Network. MCU confirmation unavailable."
+msgstr "Đã gửi M1004 có chữ ký qua Bambu Network. Chưa có xác nhận từ MCU."
+
+msgid "Slow purging pulse length (mm)."
+msgstr "Xung làm sạch chậm (mm)."
+
+msgid "Slower final filament feed on X1E (mm)."
+msgstr "Phần cấp nhựa chậm ở cuối trên X1E (mm)."
+
+msgid "Split Filament (experimental)"
+msgstr "Split Filament (thử nghiệm)"
+
+msgid "Split Filament cannot be enabled: M1004 S4 F0-F3 controls expansion fans."
+msgstr "Không thể bật Split Filament: M1004 S4 F0-F3 điều khiển các quạt mở rộng."
+
+msgid "Starting BMCU-EXT test on printer..."
+msgstr "Đang bắt đầu kiểm tra BMCU-EXT trên máy in..."
+
+msgid "Starts feeding filament."
+msgstr "Bắt đầu cấp nhựa in."
+
+msgid "Stops the feeder."
+msgstr "Dừng bộ cấp nhựa."
+
+msgid "T%d is already assigned to another BMCU-EXT channel."
+msgstr "T%d đã được gán cho một kênh BMCU-EXT khác."
+
+msgid "Target nozzle"
+msgstr "Đầu phun đích"
+
+msgid "Test 1 - Retraction distance"
+msgstr "Kiểm tra 1 - Khoảng cách rút"
+
+msgid "Test 2 - Filament change"
+msgstr "Kiểm tra 2 - Thay nhựa in"
+
+msgid "Test 3MF uploaded. Printer acceptance and execution are not yet confirmed."
+msgstr "Đã tải lên tệp 3MF thử nghiệm. Máy in chưa xác nhận tiếp nhận và thực hiện."
+
+msgid "The BMCU-EXT channel material does not match the project filament. Update the channel in Prepare or Device before printing."
+msgstr "Vật liệu trong kênh BMCU-EXT không khớp với sợi nhựa của dự án. Cập nhật kênh trong Chuẩn bị hoặc Thiết bị trước khi in."
+
+msgid "The BMCU-EXT channel nozzle does not match the project filament nozzle. Assign the left or right nozzle in BMCU-EXT and match it in the slicer before printing."
+msgstr "Đầu phun gán cho kênh BMCU-EXT không trùng với đầu phun của sợi nhựa trong dự án. Gán đầu phun trái hoặc phải trong BMCU-EXT và chọn cùng đầu phun trong phần mềm cắt lớp trước khi in."
+
+msgid "The installed nozzle diameter differs from the active printer preset."
+msgstr "Đường kính đầu phun đã lắp khác với hồ sơ máy in đang dùng."
+
+msgid "The printer must be idle or finished before starting a BMCU-EXT test."
+msgstr "Máy in phải ở trạng thái rảnh hoặc đã hoàn tất trước khi kiểm tra BMCU-EXT."
+
+msgid "The printer will heat the nozzle and physically move filament. Verify the filament path, then start test %d?"
+msgstr "Máy in sẽ làm nóng vòi phun và di chuyển dây tóc. Xác minh đường dẫn dây tóc, sau đó bắt đầu kiểm tra %d?"
+
+msgid "The selected BMCU-EXT channel is no longer available."
+msgstr "Kênh BMCU-EXT đã chọn không còn khả dụng."
+
+msgid "The test moves filament in the BMCU feeder only. The printer will not heat, cut or extrude. Verify that the filament is not held by the toolhead, then start test %d?"
+msgstr "Thử nghiệm chỉ di chuyển sợi nhựa trong bộ nạp BMCU. Máy in sẽ không làm nóng, cắt hoặc đùn. Hãy đảm bảo sợi nhựa không bị giữ trong đầu in, rồi bắt đầu thử nghiệm %d?"
+
+msgid "The test requires a supported Bambu printer and an enabled BMCU unit."
+msgstr "Bài kiểm tra cần máy in Bambu được hỗ trợ và thiết bị BMCU đang bật."
+
+msgid "Unable to export the printer configuration for the BMCU-EXT test."
+msgstr "Không thể xuất cấu hình máy in cho bài kiểm tra BMCU-EXT."
+
+msgid "Unable to read nozzle and extruder settings from the printer preset."
+msgstr "Không thể đọc cài đặt đầu phun và bộ đùn từ hồ sơ máy in."
+
+msgid "Unavailable"
+msgstr "Không khả dụng"
+
+msgid "Unit settings"
+msgstr "Cài đặt thiết bị"
+
+msgid "Unverified"
+msgstr "Chưa xác minh"
+
+msgid "Uploading BMCU-EXT test: %d%%"
+msgstr "Đang tải lên bài kiểm tra BMCU-EXT: %d%%"
+
+msgid "Use LOAD and UNLOAD"
+msgstr "Sử dụng LOAD và UNLOAD"
+
+msgid "Verification"
+msgstr "Xác minh"
+
+msgid "Verified"
+msgstr "Đã xác minh"
+
+msgid "Wait after retraction (s) - set in this panel."
+msgstr "Thời gian chờ sau khi rút (giây) - đặt trong bảng này."
+
+msgid "Wait for retraction (s)"
+msgstr "Chờ rút lại (các)"
+
+msgid "Waiting for printer communication..."
+msgstr "Đang chờ liên lạc với máy in..."
