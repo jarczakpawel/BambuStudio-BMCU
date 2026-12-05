@@ -1382,7 +1382,8 @@ static std::vector<Vec2d> get_path_of_change_filament(const Print& print)
         std::string tcr_gcode, tcr_escaped_gcode = gcodegen.placeholder_parser_process("tcr_rotated_gcode", tcr_rotated_gcode, new_filament_id, &config);
         unescape_string_cstyle(tcr_escaped_gcode, tcr_gcode);
         gcode += tcr_gcode;
-        if (custom_gcode_changes_tool(tcr_gcode, gcodegen.writer().toolchange_prefix(), new_filament_id)) {
+        if ((bmcu_incoming && bmcu_previous_filament != new_filament_id) ||
+            custom_gcode_changes_tool(tcr_gcode, gcodegen.writer().toolchange_prefix(), new_filament_id)) {
             gcodegen.m_toolchange_count++;
             gcodegen.m_filament_change_sequence.emplace_back(new_filament_id);
             gcodegen.m_nozzle_change_sequence.emplace_back(new_nozzle_info->group_id);
@@ -6515,6 +6516,7 @@ void GCode::append_full_config(const DynamicPrintConfig &cfg, std::string &str)
 {
     // Sorted list of config keys, which shall not be stored into the G-code. Initializer list.
     static const std::set<std::string_view> banned_keys({
+        "bmcu_ext_runtime"sv,
         "compatible_printers"sv,
         "compatible_prints"sv,
         "print_host"sv,
