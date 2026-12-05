@@ -17,6 +17,8 @@ set(SLIC3R_COMPILE_VERSION "${GIT_SHA1}")
 endif()
 
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/libslic3r_version.h.in ${CMAKE_CURRENT_BINARY_DIR}/libslic3r_version.h @ONLY)
+# Values that change on every configure go to one generated source file, not to the widely included version header.
+configure_file(${CMAKE_CURRENT_SOURCE_DIR}/BuildInfo.cpp.in ${CMAKE_CURRENT_BINARY_DIR}/BuildInfo.cpp @ONLY)
 
 if (MINGW)
     add_compile_options(-Wa,-mbig-obj)
@@ -30,8 +32,11 @@ endif()
 set(lisbslic3r_sources
     ArcFitter.cpp
     ArcFitter.hpp
+    PerfTrace.cpp
+    PerfTrace.hpp
     pchheader.cpp
     pchheader.hpp
+    BuildInfo.hpp
     AABBTreeIndirect.hpp
     AABBTreeLines.hpp
     AABBMesh.hpp
@@ -40,12 +45,19 @@ set(lisbslic3r_sources
     Algorithm/LineSegmentation/LineSegmentation.hpp
     AnyPtr.hpp
     AStar.hpp
+    Desensitize.cpp
+    Desensitize.hpp
+    Log.cpp
+    Log.hpp
+    LogKeys.hpp
     LogSink.hpp
     LogSink.cpp
     BoundingBox.cpp
     BoundingBox.hpp
     BridgeDetector.cpp
     BridgeDetector.hpp
+    ByObjectPrintData.hpp
+    ByObjectPrintData.cpp
     FaceDetector.cpp
     FaceDetector.hpp
     Brim.cpp
@@ -71,6 +83,8 @@ set(lisbslic3r_sources
     CurveAnalyzer.hpp
     CutUtils.cpp
     CutUtils.hpp
+    PaintReproject.cpp
+    PaintReproject.hpp
     EdgeGrid.cpp
     EdgeGrid.hpp
     ElephantFootCompensation.cpp
@@ -127,6 +141,12 @@ set(lisbslic3r_sources
     Fill/Lightning/TreeNode.hpp
     Fill/FillRectilinear.cpp
     Fill/FillRectilinear.hpp
+    Fill/FillConformal.cpp
+    Fill/FillConformal.hpp
+    Fill/FillConformalChart.cpp
+    Fill/FillConformalChart.hpp
+    Fill/FillRadialZigZag.cpp
+    Fill/FillRadialZigZag.hpp
     Fill/FillFloatingConcentric.hpp
     Fill/FillFloatingConcentric.cpp
     Flow.cpp
@@ -140,8 +160,14 @@ set(lisbslic3r_sources
     format.hpp
     Format/3mf.cpp
     Format/3mf.hpp
+    Format/AssemblyStepsJson.cpp
+    Format/AssemblyStepsJson.hpp
+    Format/AssemblyTreeJson.cpp
+    Format/AssemblyTreeJson.hpp
     Format/bbs_3mf.cpp
     Format/bbs_3mf.hpp
+    Format/ExternalMixedFilament.cpp
+    Format/ExternalMixedFilament.hpp
     Format/AMF.cpp
     Format/AMF.hpp
     Format/OBJ.cpp
@@ -156,6 +182,15 @@ set(lisbslic3r_sources
     Format/SL1.cpp
 	Format/svg.hpp
     Format/svg.cpp
+    Format/AssimpImport.hpp
+    Format/AssimpImport.cpp
+    TexturePainting.hpp
+    TexturePainting.cpp
+    Win10ModelRepair.hpp
+    TextureToColor/TextureToColor.hpp
+    TextureToColor/TextureToColor.cpp
+    TextureToColor/ColorUtils.hpp
+    TextureToColor/ColorUtils.cpp
     GCode/ThumbnailData.cpp
     GCode/ThumbnailData.hpp
     GCode/GCodeEditor.cpp
@@ -182,6 +217,8 @@ set(lisbslic3r_sources
     GCode/AvoidCrossingPerimeters.hpp
     GCode/ConflictChecker.cpp
     GCode/ConflictChecker.hpp
+    GCode/BedExcludeChecker.cpp
+    GCode/BedExcludeChecker.hpp
     GCode/Smoothing.cpp
     GCode/Smoothing.hpp
     GCode/CoolingBuffer.cpp
@@ -277,6 +314,8 @@ set(lisbslic3r_sources
     PolygonTrimmer.hpp
     Polyline.cpp
     Polyline.hpp
+    NozzleInventory.cpp
+    NozzleInventory.hpp
     Preset.cpp
     Preset.hpp
     PresetBundle.cpp
@@ -287,6 +326,10 @@ set(lisbslic3r_sources
     PrincipalComponents2D.cpp
     AppConfig.cpp
     AppConfig.hpp
+    AdaptiveLayerMerge.cpp
+    AdaptiveLayerMerge.hpp
+    SupportMergePlan.cpp
+    SupportMergePlan.hpp
     Print.cpp
     Print.hpp
     PrintApply.cpp
@@ -312,6 +355,8 @@ set(lisbslic3r_sources
     SLAPrint.hpp
     Slicing.cpp
     Slicing.hpp
+    SupportRecommendedParams.cpp
+    SupportRecommendedParams.hpp
     SlicesToTriangleMesh.hpp
     SlicesToTriangleMesh.cpp
     SlicingAdaptive.cpp
@@ -342,6 +387,10 @@ set(lisbslic3r_sources
     Tesselate.hpp
     TriangleMesh.cpp
     TriangleMesh.hpp
+    MeshDiagnostics.hpp
+    MeshDiagnostics.cpp
+    MeshRaycast.hpp
+    MeshRaycast.cpp
     TriangleMeshDeal.cpp
     TriangleMeshDeal.hpp
     TriangleMeshSlicer.cpp
@@ -473,6 +522,13 @@ set(lisbslic3r_sources
     Interlocking/VoxelUtils.cpp
     MultiNozzleUtils.hpp
     MultiNozzleUtils.cpp
+    FilamentMixer.hpp
+    FilamentMixer.cpp
+    FilamentMixerModel.hpp
+    FilamentRemapper.hpp
+    FilamentRemapper.cpp
+    ColorDecomposeRecipe.hpp
+    ColorDecomposeRecipe.cpp
 )
 
 if (APPLE)
@@ -485,6 +541,7 @@ endif ()
 
 add_library(libslic3r STATIC ${lisbslic3r_sources}
     "${CMAKE_CURRENT_BINARY_DIR}/libslic3r_version.h"
+    "${CMAKE_CURRENT_BINARY_DIR}/BuildInfo.cpp"
     ${OpenVDBUtils_SOURCES})
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${lisbslic3r_sources})
 
@@ -496,7 +553,63 @@ set(CGAL_DO_NOT_WARN_ABOUT_CMAKE_BUILD_TYPE ON CACHE BOOL "" FORCE)
 cmake_policy(PUSH)
 cmake_policy(SET CMP0011 NEW)
 find_package(CGAL REQUIRED)
+if(MSVC AND MSVC_VERSION GREATER_EQUAL 1950 AND NOT DEFINED OpenCV_RUNTIME)
+    # OpenCV 4.6.0 doesn't recognize MSVC 19.5x (VS2026). Pick the installed runtime
+    # layout under CMAKE_PREFIX_PATH; vc16/vc17 static libs are ABI-compatible.
+    foreach(_opencv_runtime vc17 vc16)
+        foreach(_prefix IN LISTS CMAKE_PREFIX_PATH)
+            if(EXISTS "${_prefix}/x64/${_opencv_runtime}/staticlib/OpenCVConfig.cmake")
+                set(OpenCV_RUNTIME ${_opencv_runtime})
+                break()
+            endif()
+        endforeach()
+        if(DEFINED OpenCV_RUNTIME)
+            break()
+        endif()
+    endforeach()
+    if(NOT DEFINED OpenCV_RUNTIME)
+        set(OpenCV_RUNTIME vc17)
+    endif()
+endif()
+if(MSVC AND NOT DEFINED OpenCV_ARCH)
+    # OpenCVConfig.cmake's arch dispatcher matches CMAKE_GENERATOR_PLATFORM against
+    # "ARM64" case-sensitively, but build_win.bat passes -A arm64 (lowercase), so it
+    # falls back to x64 and misses the ARM64/<runtime>/staticlib install layout.
+    # Select the arch explicitly for any spelling of an ARM64 target. The dispatcher
+    # only honours pre-set values when BOTH OpenCV_ARCH and OpenCV_RUNTIME are
+    # defined, so pin the runtime too (our deps build installs the vc17 layout).
+    set(_slic3r_gen_platform "${CMAKE_GENERATOR_PLATFORM}")
+    if(NOT _slic3r_gen_platform)
+        set(_slic3r_gen_platform "${CMAKE_SYSTEM_PROCESSOR}")
+    endif()
+    string(TOUPPER "${_slic3r_gen_platform}" _slic3r_gen_platform)
+    if(_slic3r_gen_platform MATCHES "^(ARM64|AARCH64)$")
+        set(OpenCV_ARCH ARM64)
+        if(NOT DEFINED OpenCV_RUNTIME)
+            set(OpenCV_RUNTIME vc17)
+        endif()
+    elseif(_slic3r_gen_platform STREQUAL "ARM64EC")
+        # ARM64EC consumes either dependency flavor (EC and x64 code
+        # interoperate): the in-repo ARM64EC deps bundle installs OpenCV under
+        # ARM64/vc17 (its recipe treats EC like arm64), while an x64 deps
+        # prefix uses x64/vc17. Pick whichever layout the prefix provides.
+        # MSVC 19.4x also falls in a gap in OpenCV 4.6's runtime table, so the
+        # runtime must be pinned here too.
+        set(OpenCV_ARCH x64)
+        foreach(_slic3r_prefix ${CMAKE_PREFIX_PATH})
+            if(EXISTS "${_slic3r_prefix}/ARM64/vc17")
+                set(OpenCV_ARCH ARM64)
+            endif()
+        endforeach()
+        unset(_slic3r_prefix)
+        if(NOT DEFINED OpenCV_RUNTIME)
+            set(OpenCV_RUNTIME vc17)
+        endif()
+    endif()
+    unset(_slic3r_gen_platform)
+endif()
 find_package(OpenCV REQUIRED core)
+find_package(assimp REQUIRED)
 cmake_policy(POP)
 
 add_library(libslic3r_cgal STATIC
@@ -505,7 +618,7 @@ add_library(libslic3r_cgal STATIC
     MeshBoolean.hpp MeshBoolean.cpp
     TryCatchSignal.hpp TryCatchSignal.cpp
     Triangulation.hpp Triangulation.cpp)
-target_include_directories(libslic3r_cgal PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+target_include_directories(libslic3r_cgal PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR})
 
 # Reset compile options of libslic3r_cgal. Despite it being linked privately, CGAL options
 # (-frounding-math) still propagate to dependent libs which is not desired.
@@ -530,7 +643,58 @@ if (CMAKE_COMPILER_IS_GNUCC AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER 14.1)
     set_property(TARGET libslic3r_cgal PROPERTY CXX_EXTENSIONS OFF)
 endif()
 
+# Apple clang 21 segfaults in the loop vectorizer (VPlanTransforms::narrowInterleaveGroups) on
+# the per-nozzle volume type code. The loops here are not hot, so skip vectorizing these files.
+if (CMAKE_CXX_COMPILER_ID STREQUAL "AppleClang")
+    set_source_files_properties(PrintConfig.cpp PresetBundle.cpp PROPERTIES COMPILE_OPTIONS -fno-vectorize)
+endif()
+
 target_link_libraries(libslic3r_cgal PRIVATE ${_cgal_tgt} libigl mcut)
+if(SLIC3R_HAS_OPENMESHCRAFT_BOOLEAN)
+    # GMP/MPFR usually come with CGAL/DEP, but may not be visible to find_library
+    # in non-standard layouts. Missing deps used to fall back to MCUT silently;
+    # that is only allowed with SLIC3R_ALLOW_MCUT_BOOLEAN.
+    if(NOT GMP_LIBRARIES)
+        if(GMP_LIBRARY_RELEASE)
+            set(GMP_LIBRARIES ${GMP_LIBRARY_RELEASE})
+        else()
+            find_library(GMP_LIBRARIES NAMES libgmp-10 gmp)
+        endif()
+    endif()
+    if(NOT MPFR_LIBRARIES)
+        if(MPFR_LIBRARY_RELEASE)
+            set(MPFR_LIBRARIES ${MPFR_LIBRARY_RELEASE})
+        else()
+            find_library(MPFR_LIBRARIES NAMES libmpfr-4 mpfr)
+        endif()
+    endif()
+    if(GMP_LIBRARIES AND MPFR_LIBRARIES)
+        # MeshBoolean.cpp is compiled in libslic3r_cgal, not libslic3r.
+        target_compile_definitions(libslic3r PUBLIC SLIC3R_ENABLE_OPENMESHCRAFT_BOOLEAN=1)
+        target_compile_definitions(libslic3r_cgal PRIVATE SLIC3R_ENABLE_OPENMESHCRAFT_BOOLEAN=1)
+        target_sources(libslic3r_cgal PRIVATE MeshBooleanOpenMeshCraft.cpp)
+        target_link_libraries(libslic3r_cgal PRIVATE
+            OpenMeshCraftBoolean
+            ${GMP_LIBRARIES}
+            ${MPFR_LIBRARIES}
+        )
+    elseif(SLIC3R_ALLOW_MCUT_BOOLEAN)
+        set(SLIC3R_HAS_OPENMESHCRAFT_BOOLEAN FALSE CACHE INTERNAL "" FORCE)
+        message(STATUS "OpenMeshCraft boolean disabled: GMP/MPFR not found; using MCUT.")
+    else()
+        message(FATAL_ERROR
+            "OpenMeshCraft boolean is enabled but GMP/MPFR were not found. "
+            "Refusing silent MCUT fallback. Fix GMP/MPFR in the dep prefix.")
+    endif()
+elseif(SLIC3R_ENABLE_OPENMESHCRAFT_BOOLEAN)
+    if(SLIC3R_ALLOW_MCUT_BOOLEAN)
+        message(STATUS "OpenMeshCraft was not packaged; using MCUT (SLIC3R_ALLOW_MCUT_BOOLEAN=ON).")
+    else()
+        message(FATAL_ERROR
+            "OpenMeshCraft was not packaged. "
+            "Refusing an MCUT-only build. Install the prefix package or pass -DSLIC3R_ALLOW_MCUT_BOOLEAN=ON.")
+    endif()
+endif()
 
 if (MSVC AND "${CMAKE_SIZEOF_VOID_P}" STREQUAL "4") # 32 bit MSVC workaround
     target_compile_definitions(libslic3r_cgal PRIVATE CGAL_DO_NOT_USE_MPZF)
@@ -539,11 +703,21 @@ endif ()
 encoding_check(libslic3r)
 
 target_compile_definitions(libslic3r PUBLIC -DUSE_TBB -DTBB_USE_CAPTURED_EXCEPTION=0)
-target_include_directories(libslic3r PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} PUBLIC ${CMAKE_CURRENT_BINARY_DIR})
+target_include_directories(libslic3r PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/TextureToColor PUBLIC ${CMAKE_CURRENT_BINARY_DIR})
 target_include_directories(libslic3r PUBLIC ${EXPAT_INCLUDE_DIRS})
 
-# Find the OCCT and related libraries
-set(OpenCASCADE_DIR "${CMAKE_PREFIX_PATH}/lib/cmake/occt")
+# Find the OCCT and related libraries.
+# CMAKE_PREFIX_PATH may be a list (e.g. after sibling dep probes); do not
+# concatenate "/lib/cmake/occt" onto the whole list string.
+if(NOT OpenCASCADE_DIR)
+    foreach(_occt_prefix IN LISTS CMAKE_PREFIX_PATH)
+        if(EXISTS "${_occt_prefix}/lib/cmake/occt")
+            set(OpenCASCADE_DIR "${_occt_prefix}/lib/cmake/occt")
+            break()
+        endif()
+    endforeach()
+    unset(_occt_prefix)
+endif()
 find_package(OpenCASCADE REQUIRED)
 target_include_directories(libslic3r PUBLIC ${OpenCASCADE_INCLUDE_DIR})
 
@@ -578,6 +752,7 @@ set(OCCT_LIBS
 
 
 target_link_libraries(libslic3r
+    noise::noise
     libnest2d
     admesh
     cereal
@@ -600,10 +775,13 @@ target_link_libraries(libslic3r
     Clipper2
     mcut
     opencv_world
+    ${_cgal_tgt}
+    assimp::assimp
     )
 
 if(NOT WIN32)
-    target_link_libraries(libslic3r freetype)
+    find_package(Freetype REQUIRED)
+    target_link_libraries(libslic3r Freetype::Freetype)
     if (NOT APPLE)
         target_link_libraries(libslic3r fontconfig)
     endif()
@@ -612,7 +790,8 @@ endif()
 if (APPLE)
     find_library(FOUNDATION Foundation REQUIRED)
     find_library(MODELIO ModelIO REQUIRED)
-    target_link_libraries(libslic3r ${FOUNDATION} ${MODELIO})
+    find_library(COREFOUNDATION CoreFoundation REQUIRED)
+    target_link_libraries(libslic3r ${FOUNDATION} ${MODELIO} ${COREFOUNDATION})
 endif ()
 
 if (TARGET OpenVDB::openvdb)
@@ -629,4 +808,5 @@ endif()
 
 if (SLIC3R_PCH AND NOT SLIC3R_SYNTAXONLY)
     add_precompiled_header(libslic3r pchheader.hpp FORCEINCLUDE)
+    set_source_files_properties("${CMAKE_CURRENT_BINARY_DIR}/BuildInfo.cpp" PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 endif ()

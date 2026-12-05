@@ -57,6 +57,18 @@ SideButton::SideButton(wxWindow* parent, wxString text, wxString icon, long stly
     wxWindow::SetLabel(text);
 
     messureSize();
+
+    // wx has already rescaled the font and the min size for the new monitor; adopt that min size
+    // and re-measure, otherwise the cached text size stays at the old scale.
+    Bind(wxEVT_DPI_CHANGED, [this](wxDPIChangedEvent &event) {
+        event.Skip();
+        const wxSize scaled = GetMinSize();
+        if (minSize.GetWidth() > 0)
+            minSize.SetWidth(scaled.GetWidth());
+        if (minSize.GetHeight() > 0)
+            minSize.SetHeight(scaled.GetHeight());
+        Rescale();
+    });
 }
 
 void SideButton::SetCornerRadius(double radius)
@@ -279,7 +291,11 @@ void SideButton::dorender(wxDC& dc, wxDC& text_dc)
     if (!text.IsEmpty()) {
         pt.y += (rcContent.height - textSize.y) / 2;
 #ifdef __APPLE__
-        pt.y -= FromDIP(2);
+        /* wx计算文字长宽都是浮点数向下取整
+           macOS系统文字渲染为了抗锯齿效果，会在边缘向外多渲染0.5到1个像素，所以需要向上取整
+           简单方案：+1手动向上取整
+        */
+        pt.y -= FromDIP(1);
 #endif
         text_dc.SetFont(GetFont());
         text_dc.SetTextForeground(text_color.colorForStates(states));
@@ -289,7 +305,10 @@ void SideButton::dorender(wxDC& dc, wxDC& text_dc)
 
 void SideButton::messureSize()
 {
-    textSize = GetTextExtent(GetLabel());
+    wxClientDC dc(this);
+    textSize.x = dc.GetTextExtent(GetLabel()).x;
+    wxFontMetrics fm = dc.GetFontMetrics();
+    textSize.y = fm.ascent + fm.descent;
     if (minSize.GetWidth() > 0) {
         wxWindow::SetMinSize(minSize);
         return;
@@ -320,6 +339,11 @@ void SideButton::messureSize()
 
 void SideButton::mouseDown(wxMouseEvent& event)
 {
+    // This control hand-binds mouse events, and on macOS they still reach a
+    // disabled window, so a greyed-out button would otherwise fire. Swallow the
+    // click when disabled to match Windows.
+    if (!IsThisEnabled())
+        return;
     event.Skip();
     pressedDown = true;
     SetFocus();
@@ -328,6 +352,14 @@ void SideButton::mouseDown(wxMouseEvent& event)
 
 void SideButton::mouseReleased(wxMouseEvent& event)
 {
+    if (!IsThisEnabled()) {
+        // Still drop any capture a prior (enabled) press may have taken, so the
+        // mouse can never get stuck captured if the button was disabled mid-press.
+        if (HasCapture())
+            ReleaseMouse();
+        pressedDown = false;
+        return;
+    }
     event.Skip();
 
     if (HasCapture())

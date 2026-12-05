@@ -35,6 +35,8 @@
 #include "libslic3r/PresetBundle.hpp"
 
 #include <wx/glcanvas.h>
+#include <algorithm>
+#include "libslic3r/Log.hpp"
 
 namespace Slic3r {
 namespace GUI {
@@ -56,10 +58,20 @@ GLGizmosManager::GLGizmosManager(GLCanvas3D& parent)
     m_timer_set_color.Bind(wxEVT_TIMER, &GLGizmosManager::on_set_color_timer, this);
 }
 
-std::vector<size_t> GLGizmosManager::get_selectable_idxs() const
+std::vector<size_t> GLGizmosManager::get_selectable_idxs(bool ignore_selectable_include_right_click_trigger) const
 {
     std::vector<size_t> out;
     if (m_parent.get_canvas_type() == GLCanvas3D::CanvasAssembleView) {
+        // Prefer canvas-provided allow-list (AssembleView -> Move + Rotate).
+        const std::vector<int> special = m_parent.get_special_allow_gizmos();
+        if (!special.empty()) {
+            for (size_t i = 0; i < m_gizmos.size(); ++i) {
+                const int sid = static_cast<int>(m_gizmos[i]->get_sprite_id());
+                if (std::find(special.begin(), special.end(), sid) != special.end())
+                    out.push_back(i);
+            }
+            return out;
+        }
         for (size_t i = 0; i < m_gizmos.size(); ++i)
             if (m_gizmos[i]->get_sprite_id() == (unsigned int) Move ||
                 m_gizmos[i]->get_sprite_id() == (unsigned int) Rotate ||
@@ -69,9 +81,14 @@ std::vector<size_t> GLGizmosManager::get_selectable_idxs() const
                 out.push_back(i);
     }
     else {
-        for (size_t i = 0; i < m_gizmos.size(); ++i)
-            if (m_gizmos[i]->is_selectable())
+        for (size_t i = 0; i < m_gizmos.size(); ++i){
+            if (ignore_selectable_include_right_click_trigger) {
                 out.push_back(i);
+            }else{
+                if (m_gizmos[i]->is_selectable())
+                    out.push_back(i);
+            }
+        }
     }
     return out;
 }
@@ -191,22 +208,23 @@ bool GLGizmosManager::init_icon_textures()
     else
         return false;
 
-     if (IMTexture::load_from_svg_file(Slic3r::resources_dir() + "/images/text_B.svg", 20, 20, texture_id))
+     // Rasterize above the old 20px so the glyph stays sharp when the button matches the font-size box.
+     if (IMTexture::load_from_svg_file(Slic3r::resources_dir() + "/images/text_B.svg", 80, 80, texture_id))
         icon_list.insert(std::make_pair((int)IC_TEXT_B, texture_id));
     else
         return false;
 
-     if (IMTexture::load_from_svg_file(Slic3r::resources_dir() + "/images/text_B_dark.svg", 20, 20, texture_id))
+     if (IMTexture::load_from_svg_file(Slic3r::resources_dir() + "/images/text_B_dark.svg", 80, 80, texture_id))
          icon_list.insert(std::make_pair((int)IC_TEXT_B_DARK, texture_id));
      else
          return false;
 
-     if (IMTexture::load_from_svg_file(Slic3r::resources_dir() + "/images/text_T.svg", 20, 20, texture_id))
+     if (IMTexture::load_from_svg_file(Slic3r::resources_dir() + "/images/text_T.svg", 80, 80, texture_id))
         icon_list.insert(std::make_pair((int)IC_TEXT_T, texture_id));
     else
         return false;
 
-     if (IMTexture::load_from_svg_file(Slic3r::resources_dir() + "/images/text_T_dark.svg", 20, 20, texture_id))
+     if (IMTexture::load_from_svg_file(Slic3r::resources_dir() + "/images/text_T_dark.svg", 80, 80, texture_id))
          icon_list.insert(std::make_pair((int)IC_TEXT_T_DARK, texture_id));
      else
          return false;
@@ -376,7 +394,18 @@ bool GLGizmosManager::check_gizmos_closed_except(EType type) const
 
 void GLGizmosManager::set_hover_id(int id)
 {
-    if (m_current == EType::Measure || m_current == EType::Assembly) { return; }
+    if (m_current == EType::Measure || m_current == EType::Assembly) {
+        // Measure/Assembly manage feature hover via their own raycasters.
+        // Only forward framebuffer picking for the assembly rotate grabber (id 0).
+        // Do NOT forward -1: clearing hover here would wipe Measure's feature hover
+        // before on_render restores it and breaks selected-face persistence.
+        if (id != 0)
+            return;
+        if (!m_enabled)
+            return;
+        m_gizmos[m_current]->set_hover_id(id);
+        return;
+    }
     if (!m_enabled || m_current == Undefined)
         return;
 
@@ -448,6 +477,12 @@ bool GLGizmosManager::handle_shortcut(int key)
     });
 
     if (it == m_gizmos.end())
+        return false;
+
+    // Only allow gizmos that are visible in the current toolbar
+    size_t gizmo_idx = it - m_gizmos.begin();
+    const std::vector<size_t> selectable = get_selectable_idxs();
+    if (std::find(selectable.begin(), selectable.end(), gizmo_idx) == selectable.end())
         return false;
 
     // allowe open shortcut even when selection is empty
@@ -669,6 +704,14 @@ bool GLGizmosManager::is_paint_gizmo() const
            m_current == EType::FuzzySkin ||
            m_current == EType::MmuSegmentation ||
            m_current == EType::Seam;
+}
+
+bool GLGizmosManager::is_allow_x_ray_in_assembly() const
+{
+    if (m_current == Undefined || m_current == EType::Move || m_current == EType::Rotate || m_current == EType::Scale) {
+        return true;
+    }
+    return false;
 }
 
 bool GLGizmosManager::is_allow_select_all() const {
@@ -1091,6 +1134,20 @@ bool GLGizmosManager::on_char(wxKeyEvent& evt)
         case WXK_ESCAPE:
         {
             if (m_current != Undefined) {
+#ifdef __APPLE__
+                if (m_current == Measure || m_current == Assembly) {
+                    // One physical Escape can arrive as two wxEVT_CHAR events, which
+                    // would pop every selected feature instead of the latest one.
+                    static long last_escape_ts = -1000;
+                    const long ts = evt.GetTimestamp();
+                    if (ts >= last_escape_ts && ts - last_escape_ts < 80)
+                        processed = true;
+                    else
+                        last_escape_ts = ts;
+                }
+                if (processed)
+                    break;
+#endif
                 if ((m_current == Measure || m_current == Assembly) && gizmo_event(SLAGizmoEventType::Escape)) {
                     // do nothing
                 } else if ((m_current != SlaSupports && m_current != BrimEars) || !gizmo_event(SLAGizmoEventType::DiscardChanges))
@@ -1109,7 +1166,11 @@ bool GLGizmosManager::on_char(wxKeyEvent& evt)
             }
             break;
         }
-        //case WXK_BACK:
+        // The Mac Delete key is WXK_BACK. Leaving it unhandled lets the canvas
+        // delete the selection and close the gizmo instead of restarting the pick.
+#ifdef __APPLE__
+        case WXK_BACK:
+#endif
         case WXK_DELETE: {
             if ((m_current == Cut || m_current == Measure || m_current == Assembly || m_current == BrimEars) && gizmo_event(SLAGizmoEventType::Delete))
                 processed = true;
@@ -1158,7 +1219,7 @@ bool GLGizmosManager::on_char(wxKeyEvent& evt)
         }
     }
 
-    if (!processed && !evt.HasModifiers())
+    if (!processed && !evt.HasModifiers() && !evt.ShiftDown())//single key shortcut
     {
         if (handle_shortcut(keyCode))
             processed = true;
@@ -1377,8 +1438,6 @@ void GLGizmosManager::add_toolbar_items(const std::shared_ptr<GLToolbar>& p_tool
         return;
     }
 
-    std::vector<size_t> selectable_idxs = get_selectable_idxs();
-
     auto p_gizmo_manager = this;
     for (size_t i = 0; i < m_gizmos.size(); ++i)
     {
@@ -1422,9 +1481,12 @@ void GLGizmosManager::add_toolbar_items(const std::shared_ptr<GLToolbar>& p_tool
         item.pressed_recheck_callback = [p_gizmo_manager, t_type]()->bool {
             return p_gizmo_manager->m_current == t_type;
         };
-        const bool b_is_selectable = (std::find(selectable_idxs.begin(), selectable_idxs.end(), idx) != selectable_idxs.end());
-        item.visibility_callback = [p_gizmo_manager, idx, b_is_selectable]()->bool {
-            bool rt = b_is_selectable;
+        // Re-query selectable idxs each frame so OverallPreview's special allow-list
+        // (Move / Rotate) can show/hide without rebuilding the toolbar.
+        item.visibility_callback = [p_gizmo_manager, idx]()->bool {
+            const std::vector<size_t> selectable_idxs = p_gizmo_manager->get_selectable_idxs();
+            bool rt = std::find(selectable_idxs.begin(), selectable_idxs.end(), idx) !=
+                      selectable_idxs.end();
             if (idx == EType::Svg) {
                 rt = rt && (p_gizmo_manager->m_current == EType::Svg);
             }
@@ -1433,7 +1495,7 @@ void GLGizmosManager::add_toolbar_items(const std::shared_ptr<GLToolbar>& p_tool
             }
             return rt;
         };
-        item.visible = b_is_selectable;
+        item.visible = true;
         p_toolbar->add_item(item);
     }
 }
@@ -1577,7 +1639,12 @@ bool GLGizmosManager::activate_gizmo(EType type)
                 if (agent) { agent->track_update_property(name, std::to_string(count)); }
             }
         }
-        catch (...) {}
+        catch (...) {
+            BOOST_LOG_TRIVIAL(warning) << current_exception_message();
+        }
+    } else {
+        // Gizmo closed (type -> Undefined): restore assembly display mode when X-Ray is allowed.
+        m_parent.do_something_after_gizmo_exit();
     }
     return true;
 }
@@ -1687,10 +1754,32 @@ void* GLGizmosManager::ensure_icon_loaded(MENU_ICON_NAME icon)
         case IC_FIT_CAMERA_HOVER:           path = "/images/fit_camera_hover.svg"; w = h = 64; break;
         case IC_FIT_CAMERA_DARK:            path = "/images/fit_camera_dark.svg"; w = h = 64; break;
         case IC_FIT_CAMERA_DARK_HOVER:      path = "/images/fit_camera_dark_hover.svg"; w = h = 64; break;
-        case IC_TEXT_B:                     path = "/images/text_B.svg"; w = h = 20; break;
-        case IC_TEXT_B_DARK:                path = "/images/text_B_dark.svg"; w = h = 20; break;
-        case IC_TEXT_T:                     path = "/images/text_T.svg"; w = h = 20; break;
-        case IC_TEXT_T_DARK:                path = "/images/text_T_dark.svg"; w = h = 20; break;
+        case IC_VIEW_BOTTOM:                path = "/images/view_bottom.svg"; w = h = 64; break;
+        case IC_VIEW_TOP:                   path = "/images/view_top.svg"; w = h = 64; break;
+        case IC_VIEW_FRONT:                 path = "/images/view_front.svg"; w = h = 64; break;
+        case IC_VIEW_REAR:                  path = "/images/view_rear.svg"; w = h = 64; break;
+        case IC_VIEW_LEFT:                  path = "/images/view_left.svg"; w = h = 64; break;
+        case IC_VIEW_OK:                    path = "/images/view_ok.svg"; w = h = 64; break;
+        case IC_VIEW_RIGHT:                 path = "/images/view_right.svg"; w = h = 64; break;
+        case IC_VIEW_ISO:                   path = "/images/view_iso.svg"; w = h = 64; break;
+        case IC_VIEW_HELP:                  path = "/images/view_help.svg"; w = h = 64; break;
+        case IC_VIEW_BOTTOM_DARK:           path = "/images/view_bottom_dark.svg"; w = h = 64; break;
+        case IC_VIEW_TOP_DARK:              path = "/images/view_top_dark.svg"; w = h = 64; break;
+        case IC_VIEW_FRONT_DARK:            path = "/images/view_front_dark.svg"; w = h = 64; break;
+        case IC_VIEW_REAR_DARK:             path = "/images/view_rear_dark.svg"; w = h = 64; break;
+        case IC_VIEW_LEFT_DARK:             path = "/images/view_left_dark.svg"; w = h = 64; break;
+        case IC_VIEW_RIGHT_DARK:            path = "/images/view_right_dark.svg"; w = h = 64; break;
+        case IC_VIEW_ISO_DARK:              path = "/images/view_iso_dark.svg"; w = h = 64; break;
+        case IC_TEXT_B:                     path = "/images/text_B.svg"; w = h = 80; break;
+        case IC_TEXT_B_DARK:                path = "/images/text_B_dark.svg"; w = h = 80; break;
+        case IC_TEXT_T:                     path = "/images/text_T.svg"; w = h = 80; break;
+        case IC_TEXT_T_DARK:                path = "/images/text_T_dark.svg"; w = h = 80; break;
+        case IC_TEXT_CHAR_GAP:              path = "/images/text_char_gap.svg"; w = h = 32; break;
+        case IC_TEXT_LINE_GAP:              path = "/images/text_line_gap.svg"; w = h = 32; break;
+        case IC_TEXT_CHAR_GAP_DARK:         path = "/images/text_char_gap_dark.svg"; w = h = 32; break;
+        case IC_TEXT_LINE_GAP_DARK:         path = "/images/text_line_gap_dark.svg"; w = h = 32; break;
+        case IC_TEXT_EXPAND:                path = "/images/text_expand.svg"; w = h = 56; break;
+        case IC_TEXT_COLLAPSE:              path = "/images/texte_collapse.svg"; w = h = 56; break;
         case IC_ALIGN_X_MIN:                path = "/images/align_x_min.svg"; w = h = 32; break;
         case IC_ALIGN_X_CENTER:             path = "/images/align_x_center.svg"; w = h = 32; break;
         case IC_ALIGN_X_MAX:                path = "/images/align_x_max.svg"; w = h = 32; break;

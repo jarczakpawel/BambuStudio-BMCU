@@ -1,5 +1,6 @@
 #include "CalibrationWizard.hpp"
 #include "I18N.hpp"
+#include "GUI.hpp"
 #include "GUI_App.hpp"
 #include "MsgDialog.hpp"
 #include "CalibrationWizardPage.hpp"
@@ -11,6 +12,8 @@
 
 #include "DeviceCore/DevInfo.h"
 #include "DeviceCore/DevManager.h"
+#include "DeviceCore/DevNozzleSystem.h"
+#include "libslic3r/Log.hpp"
 
 namespace Slic3r { namespace GUI {
 
@@ -22,8 +25,8 @@ wxDEFINE_EVENT(EVT_CALIBRATION_JOB_FINISHED, wxCommandEvent);
 static const wxString NA_STR = _L("N/A");
 static const int MAX_PA_HISTORY_RESULTS_NUMS = 16;
 
-std::map<int, CaliFilamentInfo> get_cached_selected_filament(MachineObject* obj) {
-    std::map<int, CaliFilamentInfo> selected_filament_map;
+std::vector<CaliFilamentInfo> get_cached_selected_filament(MachineObject* obj) {
+    std::vector<CaliFilamentInfo> selected_filament_map;
     if (!obj) return selected_filament_map;
 
     PresetCollection* filament_presets = &wxGetApp().preset_bundle->filaments;
@@ -38,7 +41,7 @@ std::map<int, CaliFilamentInfo> get_cached_selected_filament(MachineObject* obj)
             DevNozzle nozzle = obj->get_nozzle_by_sn(selected_prest.nozzle_sn);
             nozzle_pos_id = nozzle.GetNozzlePosId();
         }
-        selected_filament_map.emplace(std::make_pair(selected_prest.tray_id, CaliFilamentInfo(preset, nozzle_pos_id, selected_prest.nozzle_sn)));
+        selected_filament_map.emplace_back(CaliFilamentInfo(preset, nozzle_pos_id, selected_prest.nozzle_sn, selected_prest.extruder_id, selected_prest.tray_id));
     }
     return selected_filament_map;
 }
@@ -138,6 +141,9 @@ void CalibrationWizard::show_step(CalibrationWizardPageStep* step)
     if (!step)
         return;
 
+    if (!ensure_page(step))
+        return;
+
     DeviceManager *dev = Slic3r::GUI::wxGetApp().getDeviceManager();
     if (dev) {
         MachineObject *obj = dev->get_selected_machine();
@@ -149,17 +155,46 @@ void CalibrationWizard::show_step(CalibrationWizardPageStep* step)
         }
     }
 
-    if (m_curr_step) {
+    if (m_curr_step && m_curr_step->page) {
         m_curr_step->page->Hide();
     }
 
     m_curr_step = step;
 
-    if (m_curr_step) {
+    if (m_curr_step && m_curr_step->page) {
         m_curr_step->page->Show();
     }
 
     Layout();
+}
+
+CalibrationWizardPage* CalibrationWizard::ensure_page(CalibrationWizardPageStep* step)
+{
+    if (!step)
+        return nullptr;
+    if (step->page)
+        return step->page;
+    if (!step->m_factory)
+        return nullptr;
+
+    step->page = step->m_factory();
+    if (!step->page)
+        return nullptr;
+
+    m_all_pages_sizer->Add(step->page, 1, wxEXPAND | wxALL, FromDIP(25));
+    step->page->Hide();
+    bind_page_events(step->page);
+    step->page->set_cali_method(m_cali_method);
+    if (curr_obj) {
+        step->page->on_device_connected(curr_obj);
+        step->page->update(curr_obj);
+    }
+    // Pages used to exist before MainFrame's dark-mode pass. Apply it now.
+    if (wxGetApp().dark_mode()) {
+        step->page->on_sys_color_changed();
+        wxGetApp().UpdateDarkUIWin(step->page);
+    }
+    return step->page;
 }
 
 void CalibrationWizard::update(MachineObject* obj)
@@ -192,23 +227,16 @@ void CalibrationWizard::on_device_connected(MachineObject* obj)
 
     recover_preset_info(obj);
 
-    BOOST_LOG_TRIVIAL(info) << "on_device_connected - machine object status:"
-                            << " dev_id = " << BBLCrossTalk::Crosstalk_DevId(obj->get_dev_id())
-                            << ", print_type = " << obj->printer_type
-                            << ", printer_status = " << obj->print_status
-                            << ", cali_finished = " << obj->GetCalib()->GetStashCalibFinished()
-                            << ", cali_version = " << obj->GetCalib()->GetCalibVersion()
-                            << ", cache_flow_ratio = " << obj->GetCalib()->GetStashFlowRatio()
-                            << ", sub_task_name = " << obj->subtask_name
-                            << ", gcode_file_name = " << obj->m_gcode_file;
+    BOOST_LOG_TRIVIAL(info) << "machine object status: " << KV(log_key::dev_id, obj->get_dev_id()) << "print_type = " << obj->printer_type
+                            << ", printer_status = " << obj->print_status << ", cali_finished = " << obj->GetCalib()->GetStashCalibFinished()
+                            << ", cali_version = " << obj->GetCalib()->GetCalibVersion() << ", cache_flow_ratio = "
+                            << obj->GetCalib()->GetStashFlowRatio() << ", sub_task_name = " << obj->subtask_name << ", gcode_file_name = "
+                            << obj->m_gcode_file;
 
     for (const CaliPresetInfo& preset_info : obj->GetCalib()->GetSelectedCalibPreset()) {
-        BOOST_LOG_TRIVIAL(info) << "on_device_connected - selected preset: "
-                                 << "tray_id = " << preset_info.tray_id
-                                 << ", nozzle_diameter = " << preset_info.nozzle_diameter
-                                 << ", filament_id = " << preset_info.filament_id
-                                 << ", settring_id = " << preset_info.setting_id
-                                 << ", name = " << preset_info.name;
+        BOOST_LOG_TRIVIAL(info) << "selected preset: " << KV(log_key::tray_id, preset_info.tray_id) << "nozzle_diameter = "
+                                << preset_info.nozzle_diameter << " " << KV(log_key::filament_id, preset_info.filament_id) << "settring_id = "
+                                << preset_info.setting_id << ", name = " << preset_info.name;
     }
 
     for (int i = 0; i < m_page_steps.size(); i++) {
@@ -388,29 +416,32 @@ void CalibrationWizard::cache_preset_info(MachineObject *obj, float nozzle_dia, 
 {
     if (!obj) return;
 
-    CalibrationPresetPage* preset_page = (static_cast<CalibrationPresetPage*>(preset_step->page));
+    auto* preset_page = static_cast<CalibrationPresetPage*>(ensure_page(preset_step));
+    if (!preset_page) return;
 
-    std::map<int, CaliFilamentInfo> selected_filaments = preset_page->get_selected_filaments();
+    std::vector<CaliFilamentInfo> selected_filaments = preset_page->get_selected_filaments();
 
     obj->GetCalib()->ResetSelectedCalibPreset();
     std::vector<CaliPresetInfo> cali_preset;
     for (auto& item : selected_filaments) {
+        if (!item.filament_preset)
+            continue;
+
         CaliPresetInfo result;
-        result.tray_id = item.first;
-        result.nozzle_diameter = nozzle_dia;
-        result.bed_type = bed_type;
-        result.filament_id = item.second.filament_preset->filament_id;
-        result.setting_id = item.second.filament_preset->setting_id;
-        result.name = item.second.filament_preset->name;
-        result.nozzle_pos_id   = item.second.nozzle_pos_id;
-        result.nozzle_sn       = item.second.nozzle_sn;
-        result.nozzle_volume_type = preset_page->get_nozzle_volume_type(item.second.nozzle_pos_id);
+        result.tray_id          = item.tray_id;
+        result.nozzle_diameter  = preset_page->get_nozzle_diameter(item.nozzle_pos_id);
+        result.bed_type         = bed_type;
+        result.filament_id      = item.filament_preset->filament_id;
+        result.setting_id       = item.filament_preset->setting_id;
+        result.name             = item.filament_preset->name;
+        result.nozzle_pos_id    = item.nozzle_pos_id;
+        result.nozzle_sn        = item.nozzle_sn;
+        result.nozzle_volume_type = preset_page->get_nozzle_volume_type(item.nozzle_pos_id);
 
         if (obj->is_multi_extruders()) {
             int ams_id, slot_id, tray_id;
             get_tray_ams_and_slot_id(curr_obj, result.tray_id, ams_id, slot_id, tray_id);
-            result.extruder_id = preset_page->get_extruder_id(ams_id);
-            result.nozzle_diameter  = preset_page->get_nozzle_diameter(result.extruder_id);
+            result.extruder_id = item.extruder_id;
         }
         else {
             result.extruder_id = 0;
@@ -426,6 +457,10 @@ void CalibrationWizard::cache_preset_info(MachineObject *obj, float nozzle_dia, 
 
     if(!std::isnan(flow_ratio))
         obj->GetCalib()->SetStashFlowRatio(flow_ratio);
+    else {
+        BOOST_LOG_TRIVIAL(warning) << "flow_ratio is NaN, stash NOT updated"
+                                   << ", stash remains = " << obj->GetCalib()->GetStashFlowRatio();
+    }
 
     back_preset_info(obj, false);
 }
@@ -440,6 +475,10 @@ void CalibrationWizard::recover_preset_info(MachineObject *obj)
             obj->GetCalib()->SetStashFlowRatio(back_info.cache_flow_ratio);
             obj->GetCalib()->SetSelectedCalibPreset(back_info.selected_presets);
             obj->GetCalib()->SetFlowRatioCalibType(back_info.cache_flow_rate_calibration_type);
+            BOOST_LOG_TRIVIAL(info) << "restored from cache"
+                                    << ", cache_flow_ratio = " << back_info.cache_flow_ratio
+                                    << ", selected_presets_count = " << back_info.selected_presets.size()
+                                    << ", cali_finished = " << back_info.cali_finished;
         }
     }
 }
@@ -482,13 +521,15 @@ void CalibrationWizard::on_cali_go_home()
     CalibMode obj_cali_mode = get_obj_calibration_mode(curr_obj, method, cali_stage);
 
     bool double_confirm = false;
-    CaliPageType page_type = get_curr_step()->page->get_page_type();
-    if (page_type == CaliPageType::CALI_PAGE_COARSE_SAVE ||
-        page_type == CaliPageType::CALI_PAGE_FINE_SAVE ||
-        page_type == CaliPageType::CALI_PAGE_COMMON_SAVE ||
-        page_type == CaliPageType::CALI_PAGE_FLOW_SAVE ||
-        page_type == CaliPageType::CALI_PAGE_PA_SAVE) {
-        double_confirm = true;
+    if (get_curr_step() && get_curr_step()->page) {
+        CaliPageType page_type = get_curr_step()->page->get_page_type();
+        if (page_type == CaliPageType::CALI_PAGE_COARSE_SAVE ||
+            page_type == CaliPageType::CALI_PAGE_FINE_SAVE ||
+            page_type == CaliPageType::CALI_PAGE_COMMON_SAVE ||
+            page_type == CaliPageType::CALI_PAGE_FLOW_SAVE ||
+            page_type == CaliPageType::CALI_PAGE_PA_SAVE) {
+            double_confirm = true;
+        }
     }
     if (obj_cali_mode == m_mode && curr_obj && (curr_obj->is_in_printing() || double_confirm)) {
         if (go_home_dialog == nullptr)
@@ -522,6 +563,11 @@ PressureAdvanceWizard::PressureAdvanceWizard(wxWindow* parent, wxWindowID id, co
     create_pages();
 }
 
+void PressureAdvanceWizard::bind_page_events(CalibrationWizardPage* page)
+{
+    page->Bind(EVT_CALI_ACTION, &PressureAdvanceWizard::on_cali_action, this);
+}
+
 void PressureAdvanceWizard::on_cali_job_finished(wxString evt_data)
 {
     int       cali_stage    = 0;
@@ -531,21 +577,25 @@ void PressureAdvanceWizard::on_cali_job_finished(wxString evt_data)
         show_step(cali_step);
     }
     // change ui, hide
-    static_cast<CalibrationPresetPage *>(preset_step->page)->on_cali_finished_job();
+    if (CalibrationWizardPage* p = ensure_page(preset_step))
+        static_cast<CalibrationPresetPage *>(p)->on_cali_finished_job();
 }
 
 void PressureAdvanceWizard::create_pages()
 {
-    start_step  = new CalibrationWizardPageStep(new CalibrationPAStartPage(m_scrolledWindow));
-    preset_step = new CalibrationWizardPageStep(new CalibrationPresetPage(m_scrolledWindow, m_mode, false));
-    cali_step   = new CalibrationWizardPageStep(new CalibrationCaliPage(m_scrolledWindow, m_mode));
-    save_step   = new CalibrationWizardPageStep(new CalibrationPASavePage(m_scrolledWindow));
-
-    m_all_pages_sizer->Add(start_step->page, 1, wxEXPAND | wxALL, FromDIP(25));
-    m_all_pages_sizer->Add(preset_step->page, 1, wxEXPAND | wxALL, FromDIP(25));
-    m_all_pages_sizer->Add(cali_step->page, 1, wxEXPAND | wxALL, FromDIP(25));
-    m_all_pages_sizer->Add(save_step->page, 1, wxEXPAND | wxALL, FromDIP(25));
-
+    // Only register factories here; pages are constructed on first show_step / ensure_page.
+    start_step  = new CalibrationWizardPageStep([this]() {
+        return new CalibrationPAStartPage(m_scrolledWindow);
+    });
+    preset_step = new CalibrationWizardPageStep([this]() {
+        return new CalibrationPresetPage(m_scrolledWindow, m_mode, false);
+    });
+    cali_step   = new CalibrationWizardPageStep([this]() {
+        return new CalibrationCaliPage(m_scrolledWindow, m_mode);
+    });
+    save_step   = new CalibrationWizardPageStep([this]() {
+        return new CalibrationPASavePage(m_scrolledWindow);
+    });
 
     m_page_steps.push_back(start_step);
     m_page_steps.push_back(preset_step);
@@ -554,11 +604,6 @@ void PressureAdvanceWizard::create_pages()
 
     for (int i = 0; i < m_page_steps.size() -1; i++) {
         m_page_steps[i]->chain(m_page_steps[i+1]);
-    }
-
-    for (int i = 0; i < m_page_steps.size(); i++) {
-        m_page_steps[i]->page->Hide();
-        m_page_steps[i]->page->Bind(EVT_CALI_ACTION, &PressureAdvanceWizard::on_cali_action, this);
     }
 
     if (!m_page_steps.empty())
@@ -574,9 +619,11 @@ void PressureAdvanceWizard::on_cali_action(wxCommandEvent& evt)
         history_dialog.ShowModal();
     }
     else if (action == CaliPageActionType::CALI_ACTION_MANUAL_CALI) {
-        preset_step->page->set_cali_filament_mode(CalibrationFilamentMode::CALI_MODEL_SINGLE);
-        set_cali_method(CalibrationMethod::CALI_METHOD_MANUAL);
-        preset_step->page->on_device_connected(curr_obj);
+        if (CalibrationWizardPage* p = ensure_page(preset_step)) {
+            p->set_cali_filament_mode(CalibrationFilamentMode::CALI_MODEL_SINGLE);
+            set_cali_method(CalibrationMethod::CALI_METHOD_MANUAL);
+            p->on_device_connected(curr_obj);
+        }
         show_step(m_curr_step->next);
     }
     else if (action == CaliPageActionType::CALI_ACTION_AUTO_CALI) {
@@ -587,8 +634,10 @@ void PressureAdvanceWizard::on_cali_action(wxCommandEvent& evt)
             set_cali_method(CalibrationMethod::CALI_METHOD_AUTO);
         }
         CalibrationFilamentMode fila_mode = get_cali_filament_mode(curr_obj, m_mode);
-        preset_step->page->set_cali_filament_mode(fila_mode);
-        preset_step->page->on_device_connected(curr_obj);
+        if (CalibrationWizardPage* p = ensure_page(preset_step)) {
+            p->set_cali_filament_mode(fila_mode);
+            p->on_device_connected(curr_obj);
+        }
         show_step(m_curr_step->next);
     }
     else if (action == CaliPageActionType::CALI_ACTION_NEXT) {
@@ -618,16 +667,13 @@ void PressureAdvanceWizard::update(MachineObject* obj)
         return;
 
     if (!m_show_result_dialog) {
-        if (obj->GetCalib()->IsVersionExpired()) {
-            obj->GetCalib()->SyncCalibVersion();
-
-            PACalibExtruderInfo cali_info;
-            cali_info.nozzle_diameter = obj->GetExtderSystem()->GetNozzleDiameter(0);
-            cali_info.use_extruder_id        = false;
-            cali_info.use_nozzle_volume_type = false;
-
-            CalibUtils::emit_get_PA_calib_infos(cali_info);
+        if (obj->GetCalib()->IsVersionExpired() && obj->is_security_control_ready()) {
+            if (obj->GetCalib()->PrepareFetchQueue()) {
+                obj->GetCalib()->SyncCalibVersion();
+                BOOST_LOG_TRIVIAL(info) << "calibration: rebuild history fetch queue for device " << KV(log_key::dev_id, obj->get_dev_id());
+            }
         }
+        obj->GetCalib()->SendNextFetch();
     }
 }
 
@@ -647,8 +693,9 @@ void PressureAdvanceWizard::on_device_connected(MachineObject* obj)
             if (obj_cali_mode == m_mode) {
                 if (!obj->GetCalib()->GetStashCalibFinished() && (obj->is_in_printing() || obj->is_printing_finished())) {
                     CalibrationWizard::set_cali_method(method);
-                    CalibrationCaliPage *cali_page = (static_cast<CalibrationCaliPage *>(cali_step->page));
-                    cali_page->set_pa_cali_image(cali_stage);
+                    CalibrationCaliPage *cali_page = static_cast<CalibrationCaliPage *>(ensure_page(cali_step));
+                    if (cali_page)
+                        cali_page->set_pa_cali_image(cali_stage);
                     show_step(cali_step);
                 }
             }
@@ -683,6 +730,18 @@ static bool get_flow_ratio(const DynamicConfig& config, float& flow_ratio)
     return false;
 }
 
+// tray_id may come from a cached calibration preset that no longer matches the AMS snapshot
+static std::string get_tray_filament_colour(const std::map<int, DynamicPrintConfig>& filament_list, int tray_id)
+{
+    if (auto it = filament_list.find(tray_id); it != filament_list.end()) {
+        const ConfigOptionStrings* colour_opt = it->second.option<ConfigOptionStrings>("filament_colour");
+        if (colour_opt && !colour_opt->values.empty() && !colour_opt->values.front().empty())
+            return colour_opt->values.front();
+    }
+    BOOST_LOG_TRIVIAL(warning) << "filament colour not found, use default " << KV(log_key::tray_id, tray_id);
+    return "#000000";
+}
+
 void PressureAdvanceWizard::on_cali_start()
 {
     if (!curr_obj) {
@@ -704,8 +763,10 @@ void PressureAdvanceWizard::on_cali_start()
     BedType plate_type = BedType::btDefault;
 
     // save preset info to machine object
-    CalibrationPresetPage* preset_page = (static_cast<CalibrationPresetPage*>(preset_step->page));
-    std::map<int, CaliFilamentInfo> selected_filaments = preset_page->get_selected_filaments();
+    CalibrationPresetPage* preset_page = static_cast<CalibrationPresetPage*>(ensure_page(preset_step));
+    if (!preset_page)
+        return;
+    std::vector<CaliFilamentInfo> selected_filaments = preset_page->get_selected_filaments();
     if (selected_filaments.empty()) {
         MessageDialog msg_dlg(nullptr, _L("Please select filament to calibrate."), wxEmptyString, wxICON_WARNING | wxOK);
         msg_dlg.ShowModal();
@@ -726,7 +787,7 @@ void PressureAdvanceWizard::on_cali_start()
     if (m_cali_method == CalibrationMethod::CALI_METHOD_AUTO && (curr_obj->get_printer_series() == PrinterSeries::SERIES_X1 || curr_obj->get_printer_arch() == PrinterArch::ARCH_I3)) {
         X1CCalibInfos calib_infos;
         for (auto &item : selected_filaments) {
-            Preset* filament_preset    = item.second.filament_preset;
+            Preset* filament_preset    = item.filament_preset;
             int   nozzle_temp          = -1;
             int   bed_temp             = -1;
             float max_volumetric_speed = -1;
@@ -737,8 +798,8 @@ void PressureAdvanceWizard::on_cali_start()
             }
 
             X1CCalibInfos::X1CCalibInfo calib_info;
-            get_tray_ams_and_slot_id(curr_obj, item.first, calib_info.ams_id, calib_info.slot_id, calib_info.tray_id);
-            calib_info.extruder_id          = preset_page->get_extruder_id(calib_info.ams_id);
+            get_tray_ams_and_slot_id(curr_obj, item.tray_id, calib_info.ams_id, calib_info.slot_id, calib_info.tray_id);
+            calib_info.extruder_id          = item.extruder_id;
             calib_info.extruder_type        = preset_page->get_extruder_type(calib_info.extruder_id);
             calib_info.nozzle_volume_type   = preset_page->get_nozzle_volume_type(calib_info.extruder_id);
             calib_info.nozzle_diameter      = preset_page->get_nozzle_diameter(calib_info.extruder_id);
@@ -768,7 +829,7 @@ void PressureAdvanceWizard::on_cali_start()
             int   nozzle_temp          = -1;
             int   bed_temp             = -1;
             float max_volumetric_speed = -1;
-            if (!get_preset_info(selected_filaments.begin()->second.filament_preset->config, plate_type, nozzle_temp, bed_temp, max_volumetric_speed)) {
+            if (!get_preset_info(selected_filaments.begin()->filament_preset->config, plate_type, nozzle_temp, bed_temp, max_volumetric_speed)) {
                 BOOST_LOG_TRIVIAL(error) << "CaliPreset: get preset info error";
                 return;
             }
@@ -776,14 +837,15 @@ void PressureAdvanceWizard::on_cali_start()
             int selected_tray_id = 0;
             CalibInfo calib_info;
             calib_info.dev_id            = curr_obj->get_dev_id();
-            get_tray_ams_and_slot_id(curr_obj, selected_filaments.begin()->first, calib_info.ams_id, calib_info.slot_id, selected_tray_id);
-            calib_info.extruder_id       = preset_page->get_extruder_id(calib_info.ams_id);
+            get_tray_ams_and_slot_id(curr_obj, selected_filaments.begin()->tray_id, calib_info.ams_id, calib_info.slot_id, selected_tray_id);
+            calib_info.extruder_id       = selected_filaments.begin()->extruder_id;
             calib_info.extruder_type     = preset_page->get_extruder_type(calib_info.extruder_id);
-            calib_info.nozzle_volume_type = preset_page->get_nozzle_volume_type(selected_filaments.begin()->second.nozzle_pos_id);
+            calib_info.nozzle_volume_type = preset_page->get_nozzle_volume_type(selected_filaments.begin()->nozzle_pos_id);
             calib_info.select_ams         = std::to_string(selected_tray_id);
-            calib_info.nozzle_pos_id      = selected_filaments.begin()->second.nozzle_pos_id;
-            calib_info.nozzle_sn          = selected_filaments.begin()->second.nozzle_sn;
-            Preset *preset               = selected_filaments.begin()->second.filament_preset;
+            calib_info.nozzle_pos_id      = selected_filaments.begin()->nozzle_pos_id;
+            calib_info.nozzle_diameter    = preset_page->get_nozzle_diameter(calib_info.nozzle_pos_id);
+            calib_info.nozzle_sn          = selected_filaments.begin()->nozzle_sn;
+            Preset *preset                = selected_filaments.begin()->filament_preset;
             Preset * temp_filament_preset = new Preset(preset->type, preset->name + "_temp");
             temp_filament_preset->config = preset->config;
             if (preset->type == Preset::TYPE_FILAMENT)
@@ -791,12 +853,10 @@ void PressureAdvanceWizard::on_cali_start()
 
             calib_info.bed_type      = plate_type;
             calib_info.process_bar   = preset_page->get_sending_progress_bar();
-            calib_info.printer_prest = preset_page->get_printer_preset(curr_obj, preset_page->get_nozzle_diameter(calib_info.extruder_id));
-            calib_info.print_prest   = preset_page->get_print_preset();
+            calib_info.printer_prest = preset_page->get_printer_preset(curr_obj, calib_info.nozzle_diameter);
+            calib_info.print_prest   = preset_page->get_print_preset(calib_info.nozzle_diameter);
             calib_info.filament_prest = temp_filament_preset;
-
-            std::map<int, DynamicPrintConfig> filament_list = preset_page->get_filament_ams_list();
-            calib_info.filament_color = filament_list[selected_filaments.begin()->first].opt_string("filament_colour", 0u);
+            calib_info.filament_color = get_tray_filament_colour(preset_page->get_filament_ams_list(), selected_filaments.begin()->tray_id);
 
             wxArrayString values = preset_page->get_custom_range_values();
             if (values.size() != 3) {
@@ -815,7 +875,9 @@ void PressureAdvanceWizard::on_cali_start()
                 return;
 
             ManualPaCaliMethod   pa_cali_method = ManualPaCaliMethod::PA_LINE;
-            CalibrationCaliPage *cali_page = (static_cast<CalibrationCaliPage *>(cali_step->page));
+            CalibrationCaliPage *cali_page = (static_cast<CalibrationCaliPage *>(ensure_page(cali_step)));
+            if (!cali_page)
+                return;
             if (calib_info.params.mode == CalibMode::Calib_PA_Line)
                 pa_cali_method = ManualPaCaliMethod::PA_LINE;
             else if (calib_info.params.mode == CalibMode::Calib_PA_Pattern)
@@ -824,13 +886,17 @@ void PressureAdvanceWizard::on_cali_start()
             cali_page->set_pa_cali_image(int(pa_cali_method));
             curr_obj->GetCalib()->SetManualPaCalibMethod(pa_cali_method);//  manual_pa_cali_method = pa_cali_method;
 
-            if (curr_obj->get_printer_series() != PrinterSeries::SERIES_X1 && curr_obj->GetCalib()->GetPAHistory().size() >= MAX_PA_HISTORY_RESULTS_NUMS) {
-                MessageDialog msg_dlg(nullptr, wxString::Format(_L("This machine type can only hold 16 history results per nozzle. "
-                    "You can delete the existing historical results and then start calibration. "
-                    "Or you can continue the calibration, but you cannot create new calibration historical results. \n"
-                    "Do you still want to continue the calibration?"), MAX_PA_HISTORY_RESULTS_NUMS), wxEmptyString, wxICON_WARNING | wxYES | wxCANCEL);
-                if (msg_dlg.ShowModal() != wxID_YES) {
-                    return;
+            if (curr_obj->get_printer_series() != PrinterSeries::SERIES_X1) {
+                PaHistoryFilter pa_history_filter = curr_obj->GetCalib()->GetPaHistoryFilter();
+                pa_history_filter.set_nozzle_diameter(DevNozzle::ToNozzleDiameterType(calib_info.nozzle_diameter));
+                if (pa_history_filter.count() >= MAX_PA_HISTORY_RESULTS_NUMS) {
+                    MessageDialog msg_dlg(nullptr, wxString::Format(_L("This machine type can only hold 16 history results per nozzle. "
+                        "You can delete the existing historical results and then start calibration. "
+                        "Or you can continue the calibration, but you cannot create new calibration historical results. \n"
+                        "Do you still want to continue the calibration?"), MAX_PA_HISTORY_RESULTS_NUMS), wxEmptyString, wxICON_WARNING | wxYES | wxCANCEL);
+                    if (msg_dlg.ShowModal() != wxID_YES) {
+                        return;
+                    }
                 }
             }
 
@@ -856,34 +922,39 @@ void PressureAdvanceWizard::on_cali_start()
             int   bed_temp             = -1;
             float max_volumetric_speed = -1;
 
-            if (!get_preset_info(item.second.filament_preset->config, plate_type, nozzle_temp, bed_temp, max_volumetric_speed)) {
+            if (!get_preset_info(item.filament_preset->config, plate_type, nozzle_temp, bed_temp, max_volumetric_speed)) {
                 BOOST_LOG_TRIVIAL(error) << "CaliPreset: get preset info error";
                 continue;
             }
 
-            int       selected_tray_id = 0;
+            auto tray_ams_slot_map = curr_obj->GetFilaSystem()->GetTrayIndexMap();
+            if (tray_ams_slot_map.find(item.tray_id) == tray_ams_slot_map.end()) {
+                BOOST_LOG_TRIVIAL(warning) << "can't find " << KV(log_key::tray_id, item.tray_id);
+                continue;
+            }
+
             CalibInfo calib_info;
             calib_info.dev_id = curr_obj->get_dev_id();
-            get_tray_ams_and_slot_id(curr_obj, item.first, calib_info.ams_id, calib_info.slot_id, selected_tray_id);
-            calib_info.index              = preset_page->get_index_by_tray_id(item.first);
-            calib_info.extruder_id        = preset_page->get_extruder_id(calib_info.ams_id);
-            calib_info.nozzle_diameter    = preset_page->get_nozzle_diameter(calib_info.extruder_id);
+            calib_info.ams_id = tray_ams_slot_map[item.tray_id].first;
+            calib_info.slot_id = tray_ams_slot_map[item.tray_id].second;
+            calib_info.index              = preset_page->get_index_by_extruder_tray_id(item.extruder_id, item.tray_id); // preset_page->get_index_by_tray_id(item.first); TODO tray_id can't map to index
+            calib_info.extruder_id        = item.extruder_id;
+            calib_info.nozzle_diameter    = preset_page->get_nozzle_diameter(item.nozzle_pos_id);
             calib_info.extruder_type      = preset_page->get_extruder_type(calib_info.extruder_id);
-            calib_info.nozzle_volume_type = preset_page->get_nozzle_volume_type(item.second.nozzle_pos_id);
-            calib_info.select_ams         = std::to_string(selected_tray_id);
-            calib_info.nozzle_pos_id      = item.second.nozzle_pos_id;
-            calib_info.nozzle_sn          = item.second.nozzle_sn;
-            Preset *preset                = item.second.filament_preset;
+            calib_info.nozzle_volume_type = preset_page->get_nozzle_volume_type(item.nozzle_pos_id);
+            calib_info.select_ams         = std::to_string(item.tray_id);
+            calib_info.nozzle_pos_id      = item.nozzle_pos_id;
+            calib_info.nozzle_sn          = item.nozzle_sn;
+            Preset *preset                = item.filament_preset;
             Preset *temp_filament_preset  = new Preset(preset->type, preset->name + "_temp");
             temp_filament_preset->config  = preset->config;
 
             calib_info.bed_type       = plate_type;
             calib_info.process_bar    = preset_page->get_sending_progress_bar();
-            calib_info.printer_prest  = preset_page->get_printer_preset(curr_obj, preset_page->get_nozzle_diameter(calib_info.extruder_id));
-            calib_info.print_prest    = preset_page->get_print_preset();
+            calib_info.printer_prest  = preset_page->get_printer_preset(curr_obj, calib_info.nozzle_diameter);
+            calib_info.print_prest    = preset_page->get_print_preset(calib_info.nozzle_diameter);
             calib_info.filament_prest = temp_filament_preset;
-            std::map<int, DynamicPrintConfig> filament_list = preset_page->get_filament_ams_list();
-            calib_info.filament_color = filament_list[item.first].opt_string("filament_colour", 0u);
+            calib_info.filament_color = get_tray_filament_colour(preset_page->get_filament_ams_list(), item.tray_id);
             calib_info.params.mode    = CalibMode::Calib_Auto_PA_Line;
             calib_infos.emplace_back(calib_info);
         }
@@ -903,8 +974,9 @@ void PressureAdvanceWizard::on_cali_start()
         return;
     }
 
-    CalibrationCaliPage* cali_page = (static_cast<CalibrationCaliPage*>(cali_step->page));
-    cali_page->clear_last_job_status();
+    CalibrationCaliPage* cali_page = (static_cast<CalibrationCaliPage*>(ensure_page(cali_step)));
+    if (cali_page)
+        cali_page->clear_last_job_status();
 
     if (curr_obj) { curr_obj->calib_send_status = CalibSendStatus::SENDING; }
 }
@@ -924,7 +996,7 @@ bool PressureAdvanceWizard::can_save_cali_result(const std::vector<PACalibResult
             return has_same_name;
         });
         if (iter != to_save_result.end()) {
-            MessageDialog msg_dlg(nullptr, wxString::Format(_L("Only one of the results with the same name: %s will be saved. Are you sure you want to override the other results?"), iter->name), wxEmptyString,
+            MessageDialog msg_dlg(nullptr, wxString::Format(_L("Only one of the results with the same name: %s will be saved. Are you sure you want to override the other results?"), from_u8(iter->name)), wxEmptyString,
                                   wxICON_WARNING | wxYES_NO);
             if (msg_dlg.ShowModal() != wxID_YES) {
                 return false;
@@ -937,18 +1009,14 @@ bool PressureAdvanceWizard::can_save_cali_result(const std::vector<PACalibResult
 
     std::string same_pa_names;
     for (auto new_pa_cali_result : new_pa_cali_results) {
-        auto pa_calib_tab = curr_obj->GetCalib()->GetPAHistory();
+        PaHistoryFilter pa_history_filter = curr_obj->GetCalib()->GetPaHistoryFilter();
+        pa_history_filter.set_pa_profile_name(new_pa_cali_result.name)
+                .set_filament_id(new_pa_cali_result.filament_id)
+                .set_nozzle_diameter(DevNozzle::ToNozzleDiameterType(new_pa_cali_result.nozzle_diameter))
+                .set_extruder_id(curr_obj->is_multi_extruders() ? std::optional<int>(new_pa_cali_result.extruder_id) : std::nullopt)
+                .set_nozzle_volume_type(curr_obj->is_multi_extruders() ? std::optional<NozzleVolumeType>(new_pa_cali_result.nozzle_volume_type) : std::nullopt);
 
-        auto iter = std::find_if(pa_calib_tab.begin(), pa_calib_tab.end(), [this, &new_pa_cali_result](const PACalibResult &item) {
-            bool is_same_name = (item.name == new_pa_cali_result.name && item.filament_id == new_pa_cali_result.filament_id &&
-                                 item.nozzle_diameter == new_pa_cali_result.nozzle_diameter);
-            if (curr_obj && curr_obj->is_multi_extruders()) {
-                is_same_name &= (item.extruder_id == new_pa_cali_result.extruder_id && item.nozzle_volume_type == new_pa_cali_result.nozzle_volume_type);
-            }
-            return is_same_name;
-        });
-
-        if (iter != pa_calib_tab.end()) {
+        if (!pa_history_filter.empty()) {
             same_pa_names += new_pa_cali_result.name;
             same_pa_names += ", ";
         }
@@ -957,22 +1025,28 @@ bool PressureAdvanceWizard::can_save_cali_result(const std::vector<PACalibResult
     if (!same_pa_names.empty()) {
         same_pa_names.erase(same_pa_names.size() - 2);
         wxString duplicate_name_info = wxString::Format(_L("There is already a historical calibration result with the same name: %s. Only one of the results with the same name "
-                                                  "is saved. Are you sure you want to override the historical result?"), same_pa_names);
+                                                  "is saved. Are you sure you want to override the historical result?"), from_u8(same_pa_names));
 
         if (curr_obj->is_multi_extruders())
             duplicate_name_info = wxString::Format(_L("Within the same extruder, the name(%s) must be unique when the filament type, nozzle diameter, and nozzle flow are the same.\n"
-                                                      "Are you sure you want to override the historical result?"), same_pa_names);
+                                                      "Are you sure you want to override the historical result?"), from_u8(same_pa_names));
 
         MessageDialog msg_dlg(nullptr, duplicate_name_info, wxEmptyString, wxICON_WARNING | wxYES_NO);
         if (msg_dlg.ShowModal() != wxID_YES)
             return false;
     }
 
-    if (curr_obj->get_printer_series() != PrinterSeries::SERIES_X1 && curr_obj->GetCalib()->GetPAHistory().size() >= MAX_PA_HISTORY_RESULTS_NUMS) {
-        MessageDialog msg_dlg(nullptr, wxString::Format(_L("This machine type can only hold %d history results per nozzle. This result will not be saved."), MAX_PA_HISTORY_RESULTS_NUMS),
-                              wxEmptyString, wxICON_WARNING | wxOK);
-        msg_dlg.ShowModal();
-        return false;
+    if (curr_obj->get_printer_series() != PrinterSeries::SERIES_X1) {
+        PaHistoryFilter pa_history_filter = curr_obj->GetCalib()->GetPaHistoryFilter();
+        for (const auto &result : new_pa_cali_results) {
+            pa_history_filter.set_nozzle_diameter(DevNozzle::ToNozzleDiameterType(result.nozzle_diameter));
+            if (pa_history_filter.count() >= MAX_PA_HISTORY_RESULTS_NUMS) {
+                MessageDialog msg_dlg(nullptr, wxString::Format(_L("This machine type can only hold %d history results per nozzle. This result will not be saved."), MAX_PA_HISTORY_RESULTS_NUMS),
+                                      wxEmptyString, wxICON_WARNING | wxOK);
+                msg_dlg.ShowModal();
+                return false;
+            }
+        }
     }
     return true;
 }
@@ -990,8 +1064,8 @@ void PressureAdvanceWizard::on_cali_save()
         if (curr_obj->get_printer_series() == PrinterSeries::SERIES_X1 || curr_obj->get_printer_arch() == PrinterArch::ARCH_I3) {
             if (m_cali_method == CalibrationMethod::CALI_METHOD_AUTO || m_cali_method == CalibrationMethod::CALI_METHOD_NEW_AUTO) {
                 std::vector<PACalibResult> new_pa_cali_results;
-                auto save_page = static_cast<CalibrationPASavePage*>(save_step->page);
-                if (!save_page->get_auto_result(new_pa_cali_results)) {
+                auto save_page = static_cast<CalibrationPASavePage*>(ensure_page(save_step));
+                if (!save_page || !save_page->get_auto_result(new_pa_cali_results)) {
                     return;
                 }
                 if (save_page->is_all_failed()) {
@@ -1007,8 +1081,8 @@ void PressureAdvanceWizard::on_cali_save()
             }
             else if (m_cali_method == CalibrationMethod::CALI_METHOD_MANUAL) {
                 PACalibResult new_pa_cali_result;
-                auto save_page = static_cast<CalibrationPASavePage*>(save_step->page);
-                if (!save_page->get_manual_result(new_pa_cali_result)) {
+                auto save_page = static_cast<CalibrationPASavePage*>(ensure_page(save_step));
+                if (!save_page || !save_page->get_manual_result(new_pa_cali_result)) {
                     return;
                 }
                 if (!can_save_cali_result({new_pa_cali_result}))
@@ -1022,8 +1096,8 @@ void PressureAdvanceWizard::on_cali_save()
         else if (curr_obj->get_printer_series() == PrinterSeries::SERIES_P1P) {
             if (curr_obj->GetCalib()->IsVersionInited()) {
                 PACalibResult new_pa_cali_result;
-                auto          save_page = static_cast<CalibrationPASavePage *>(save_step->page);
-                if (!save_page->get_manual_result(new_pa_cali_result)) {
+                auto          save_page = static_cast<CalibrationPASavePage *>(ensure_page(save_step));
+                if (!save_page || !save_page->get_manual_result(new_pa_cali_result)) {
                     return;
                 }
 
@@ -1032,29 +1106,31 @@ void PressureAdvanceWizard::on_cali_save()
 
                 CalibUtils::set_PA_calib_result({new_pa_cali_result}, false);
             } else {
-                auto  save_page   = static_cast<CalibrationPASavePage *>(save_step->page);
+                auto  save_page   = static_cast<CalibrationPASavePage *>(ensure_page(save_step));
                 float new_k_value = 0.0f;
                 float new_n_value = 0.0f;
-                if (!save_page->get_p1p_result(&new_k_value, &new_n_value)) {
+                if (!save_page || !save_page->get_p1p_result(&new_k_value, &new_n_value)) {
                     return;
                 }
 
                 float                  nozzle_dia  = 0.4;
                 BedType                plate_type  = BedType::btDefault;
-                CalibrationPresetPage *preset_page = (static_cast<CalibrationPresetPage *>(preset_step->page));
+                CalibrationPresetPage *preset_page = (static_cast<CalibrationPresetPage *>(ensure_page(preset_step)));
+                if (!preset_page)
+                    return;
                 preset_page->get_preset_info(nozzle_dia, plate_type);
-                std::map<int, CaliFilamentInfo> selected_filaments = get_cached_selected_filament(curr_obj);
+                std::vector<CaliFilamentInfo> selected_filaments = get_cached_selected_filament(curr_obj);
                 if (selected_filaments.empty()) {
                     BOOST_LOG_TRIVIAL(error) << "CaliPreset: get selected filaments error";
                     return;
                 }
-                int         tray_id    = selected_filaments.begin()->first;
-                std::string setting_id = selected_filaments.begin()->second.filament_preset->setting_id;
+                int         tray_id    = selected_filaments.begin()->tray_id;
+                std::string setting_id = selected_filaments.begin()->filament_preset->setting_id;
 
                 int   nozzle_temp          = -1;
                 int   bed_temp             = -1;
                 float max_volumetric_speed = -1;
-                if (!get_preset_info(selected_filaments.begin()->second.filament_preset->config, plate_type, nozzle_temp, bed_temp, max_volumetric_speed)) {
+                if (!get_preset_info(selected_filaments.begin()->filament_preset->config, plate_type, nozzle_temp, bed_temp, max_volumetric_speed)) {
                     BOOST_LOG_TRIVIAL(error) << "CaliPreset: get preset info error";
                     return;
                 }
@@ -1080,30 +1156,42 @@ FlowRateWizard::FlowRateWizard(wxWindow* parent, wxWindowID id, const wxPoint& p
     create_pages();
 }
 
+void FlowRateWizard::bind_page_events(CalibrationWizardPage* page)
+{
+    page->Bind(EVT_CALI_ACTION, &FlowRateWizard::on_cali_action, this);
+}
+
 void FlowRateWizard::create_pages()
 {
-    start_step = new CalibrationWizardPageStep(new CalibrationFlowRateStartPage(m_scrolledWindow));
-    preset_step = new CalibrationWizardPageStep(new CalibrationPresetPage(m_scrolledWindow, m_mode, false));
+    // Factories only; pages are created on first ensure_page / show_step.
+    start_step = new CalibrationWizardPageStep([this]() {
+        return new CalibrationFlowRateStartPage(m_scrolledWindow);
+    });
+    preset_step = new CalibrationWizardPageStep([this]() {
+        return new CalibrationPresetPage(m_scrolledWindow, m_mode, false);
+    });
 
     // manual
-    cali_coarse_step = new CalibrationWizardPageStep(new CalibrationCaliPage(m_scrolledWindow, m_mode, CaliPageType::CALI_PAGE_CALI));
-    coarse_save_step = new CalibrationWizardPageStep(new CalibrationFlowCoarseSavePage(m_scrolledWindow));
-    cali_fine_step = new CalibrationWizardPageStep(new CalibrationCaliPage(m_scrolledWindow, m_mode, CaliPageType::CALI_PAGE_FINE_CALI));
-    fine_save_step = new CalibrationWizardPageStep(new CalibrationFlowFineSavePage(m_scrolledWindow));
+    cali_coarse_step = new CalibrationWizardPageStep([this]() {
+        return new CalibrationCaliPage(m_scrolledWindow, m_mode, CaliPageType::CALI_PAGE_CALI);
+    });
+    coarse_save_step = new CalibrationWizardPageStep([this]() {
+        return new CalibrationFlowCoarseSavePage(m_scrolledWindow);
+    });
+    cali_fine_step = new CalibrationWizardPageStep([this]() {
+        return new CalibrationCaliPage(m_scrolledWindow, m_mode, CaliPageType::CALI_PAGE_FINE_CALI);
+    });
+    fine_save_step = new CalibrationWizardPageStep([this]() {
+        return new CalibrationFlowFineSavePage(m_scrolledWindow);
+    });
 
     // auto
-    cali_step = new CalibrationWizardPageStep(new CalibrationCaliPage(m_scrolledWindow, m_mode));
-    save_step = new CalibrationWizardPageStep(new CalibrationFlowX1SavePage(m_scrolledWindow));
-
-    m_all_pages_sizer->Add(start_step->page, 1, wxEXPAND | wxALL, FromDIP(25));
-    m_all_pages_sizer->Add(preset_step->page, 1, wxEXPAND | wxALL, FromDIP(25));
-    m_all_pages_sizer->Add(cali_coarse_step->page, 1, wxEXPAND | wxALL, FromDIP(25));
-    m_all_pages_sizer->Add(coarse_save_step->page, 1, wxEXPAND | wxALL, FromDIP(25));
-    m_all_pages_sizer->Add(cali_fine_step->page, 1, wxEXPAND | wxALL, FromDIP(25));
-    m_all_pages_sizer->Add(fine_save_step->page, 1, wxEXPAND | wxALL, FromDIP(25));
-
-    m_all_pages_sizer->Add(cali_step->page, 1, wxEXPAND | wxALL, FromDIP(25));
-    m_all_pages_sizer->Add(save_step->page, 1, wxEXPAND | wxALL, FromDIP(25));
+    cali_step = new CalibrationWizardPageStep([this]() {
+        return new CalibrationCaliPage(m_scrolledWindow, m_mode);
+    });
+    save_step = new CalibrationWizardPageStep([this]() {
+        return new CalibrationFlowX1SavePage(m_scrolledWindow);
+    });
 
     m_page_steps.push_back(start_step);
     m_page_steps.push_back(preset_step);
@@ -1112,24 +1200,9 @@ void FlowRateWizard::create_pages()
     m_page_steps.push_back(cali_fine_step);
     m_page_steps.push_back(fine_save_step);
 
-    //m_page_steps.push_back(cali_step);
-    //m_page_steps.push_back(save_step);
-
     for (int i = 0; i < m_page_steps.size() - 1; i++) {
         m_page_steps[i]->chain(m_page_steps[i + 1]);
     }
-
-    // hide all pages
-    cali_step->page->Hide();
-    save_step->page->Hide();
-    for (int i = 0; i < m_page_steps.size(); i++) {
-        m_page_steps[i]->page->Hide();
-        m_page_steps[i]->page->Bind(EVT_CALI_ACTION, &FlowRateWizard::on_cali_action, this);
-    }
-
-
-    cali_step->page->Bind(EVT_CALI_ACTION, &FlowRateWizard::on_cali_action, this);
-    save_step->page->Bind(EVT_CALI_ACTION, &FlowRateWizard::on_cali_action, this);
 
     if (!m_page_steps.empty())
         show_step(m_page_steps.front());
@@ -1144,16 +1217,20 @@ void FlowRateWizard::on_cali_action(wxCommandEvent& evt)
         ;
     }
     else if (action == CaliPageActionType::CALI_ACTION_MANUAL_CALI) {
-        preset_step->page->set_cali_filament_mode(CalibrationFilamentMode::CALI_MODEL_SINGLE);
-        this->set_cali_method(CalibrationMethod::CALI_METHOD_MANUAL);
-        preset_step->page->on_device_connected(curr_obj);
+        if (CalibrationWizardPage* p = ensure_page(preset_step)) {
+            p->set_cali_filament_mode(CalibrationFilamentMode::CALI_MODEL_SINGLE);
+            this->set_cali_method(CalibrationMethod::CALI_METHOD_MANUAL);
+            p->on_device_connected(curr_obj);
+        }
         show_step(m_curr_step->next);
     }
     else if (action == CaliPageActionType::CALI_ACTION_AUTO_CALI) {
         CalibrationFilamentMode fila_mode = get_cali_filament_mode(curr_obj, m_mode);
-        preset_step->page->set_cali_filament_mode(fila_mode);
-        this->set_cali_method(CalibrationMethod::CALI_METHOD_AUTO);
-        preset_step->page->on_device_connected(curr_obj);
+        if (CalibrationWizardPage* p = ensure_page(preset_step)) {
+            p->set_cali_filament_mode(fila_mode);
+            this->set_cali_method(CalibrationMethod::CALI_METHOD_AUTO);
+            p->on_device_connected(curr_obj);
+        }
         show_step(m_curr_step->next);
     }
     else if (action == CaliPageActionType::CALI_ACTION_NEXT) {
@@ -1172,7 +1249,10 @@ void FlowRateWizard::on_cali_action(wxCommandEvent& evt)
         else if (m_cali_method == CalibrationMethod::CALI_METHOD_MANUAL) {
             CaliPresetStage stage = CaliPresetStage::CALI_MANULA_STAGE_NONE;
             float cali_value = 0.0f;
-            static_cast<CalibrationPresetPage*>(preset_step->page)->get_cali_stage(stage, cali_value);
+            auto* preset_page = static_cast<CalibrationPresetPage*>(ensure_page(preset_step));
+            if (!preset_page)
+                return;
+            preset_page->get_cali_stage(stage, cali_value);
             on_cali_start(stage, cali_value, FlowRatioCaliSource::FROM_PRESET_PAGE);
             if (stage == CaliPresetStage::CALI_MANUAL_STAGE_2) {
                 // set next step page
@@ -1188,8 +1268,10 @@ void FlowRateWizard::on_cali_action(wxCommandEvent& evt)
         if (m_cali_method == CalibrationMethod::CALI_METHOD_MANUAL) {
             float new_flow_ratio = 0.0f;
             wxString temp_name = ""; // unused
-            auto coarse_save_page = static_cast<CalibrationFlowCoarseSavePage*>(m_curr_step->page);
-            if (!coarse_save_page->get_result(&new_flow_ratio, &temp_name)) {
+            auto coarse_save_page = static_cast<CalibrationFlowCoarseSavePage*>(ensure_page(m_curr_step));
+            if (!check_cached_cali_info())
+                return;
+            if (!coarse_save_page || !coarse_save_page->get_result(&new_flow_ratio, &temp_name)) {
                 return;
             }
             on_cali_start(CaliPresetStage::CALI_MANUAL_STAGE_2, new_flow_ratio, FlowRatioCaliSource::FROM_COARSE_PAGE);
@@ -1200,8 +1282,8 @@ void FlowRateWizard::on_cali_action(wxCommandEvent& evt)
         on_cali_save();
     }
     else if (action == CaliPageActionType::CALI_ACTION_FLOW_COARSE_SAVE) {
-        auto coarse_save_page = static_cast<CalibrationFlowCoarseSavePage*>(coarse_save_step->page);
-        if (coarse_save_page->is_skip_fine_calibration()) {
+        auto coarse_save_page = static_cast<CalibrationFlowCoarseSavePage*>(ensure_page(coarse_save_step));
+        if (coarse_save_page && coarse_save_page->is_skip_fine_calibration()) {
             on_cali_save();
         }
     }
@@ -1225,11 +1307,13 @@ void FlowRateWizard::on_cali_start(CaliPresetStage stage, float cali_value, Flow
     std::string setting_id;
     BedType plate_type = BedType::btDefault;
 
-    CalibrationPresetPage* preset_page = (static_cast<CalibrationPresetPage*>(preset_step->page));
+    CalibrationPresetPage* preset_page = (static_cast<CalibrationPresetPage*>(ensure_page(preset_step)));
+    if (!preset_page)
+        return;
 
     preset_page->get_preset_info(nozzle_dia, plate_type);
 
-    std::map<int, CaliFilamentInfo> selected_filaments = preset_page->get_selected_filaments();
+    std::vector<CaliFilamentInfo> selected_filaments = preset_page->get_selected_filaments();
     if (from_page == FlowRatioCaliSource::FROM_PRESET_PAGE) {
         if (selected_filaments.empty()) {
             MessageDialog msg_dlg(nullptr, _L("Please select filament to calibrate."), wxEmptyString, wxICON_WARNING | wxOK);
@@ -1251,7 +1335,7 @@ void FlowRateWizard::on_cali_start(CaliPresetStage stage, float cali_value, Flow
     if (m_cali_method == CalibrationMethod::CALI_METHOD_AUTO) {
         X1CCalibInfos calib_infos;
         for (auto& item : selected_filaments) {
-            Preset *filament_preset = item.second.filament_preset;
+            Preset *filament_preset = item.filament_preset;
             int nozzle_temp = -1;
             int bed_temp = -1;
             float max_volumetric_speed = -1;
@@ -1261,9 +1345,9 @@ void FlowRateWizard::on_cali_start(CaliPresetStage stage, float cali_value, Flow
             }
 
             X1CCalibInfos::X1CCalibInfo calib_info;
-            calib_info.tray_id          = item.first;
-            get_tray_ams_and_slot_id(curr_obj, item.first, calib_info.ams_id, calib_info.slot_id, calib_info.tray_id);
-            calib_info.extruder_id      = preset_page->get_extruder_id(calib_info.ams_id);
+            calib_info.tray_id          = item.tray_id;
+            get_tray_ams_and_slot_id(curr_obj, item.tray_id, calib_info.ams_id, calib_info.slot_id, calib_info.tray_id);
+            calib_info.extruder_id      = item.extruder_id;
             calib_info.extruder_type    = preset_page->get_extruder_type(calib_info.extruder_id);
             calib_info.nozzle_volume_type = preset_page->get_nozzle_volume_type(calib_info.extruder_id);
             calib_info.nozzle_diameter  = preset_page->get_nozzle_diameter(calib_info.extruder_id);
@@ -1288,11 +1372,14 @@ void FlowRateWizard::on_cali_start(CaliPresetStage stage, float cali_value, Flow
         }
         show_step(m_curr_step->next);
 
-        CalibrationCaliPage *cali_page = (static_cast<CalibrationCaliPage *>(cali_step->page));
-        cali_page->clear_last_job_status();
+        CalibrationCaliPage *cali_page = (static_cast<CalibrationCaliPage *>(ensure_page(cali_step)));
+        if (cali_page)
+            cali_page->clear_last_job_status();
     }
     else if (m_cali_method == CalibrationMethod::CALI_METHOD_MANUAL) {
-        CalibrationFlowCoarseSavePage* coarse_page = (static_cast<CalibrationFlowCoarseSavePage*>(coarse_save_step->page));
+        CalibrationFlowCoarseSavePage* coarse_page = (static_cast<CalibrationFlowCoarseSavePage*>(ensure_page(coarse_save_step)));
+        if (!coarse_page)
+            return;
         CalibInfo calib_info;
         calib_info.dev_id            = curr_obj->get_dev_id();
         Preset* temp_filament_preset = nullptr;
@@ -1312,30 +1399,32 @@ void FlowRateWizard::on_cali_start(CaliPresetStage stage, float cali_value, Flow
                 int nozzle_pos_id = selected_cali_preset.front().nozzle_pos_id;
                 std::string nozzle_sn = selected_cali_preset.front().nozzle_sn;
                 plate_type = selected_cali_preset.front().bed_type;
+                int extruder_id = selected_cali_preset.front().extruder_id;
                 if (preset) {
-                    selected_filaments.insert(std::make_pair(selected_tray_id, CaliFilamentInfo(preset, nozzle_pos_id, nozzle_sn)));
+                    selected_filaments.emplace_back(CaliFilamentInfo(preset, nozzle_pos_id, nozzle_sn, extruder_id, selected_tray_id));
                 }
             }
         }
 
         if (!selected_filaments.empty()) {
             int selected_tray_id  = 0;
-            get_tray_ams_and_slot_id(curr_obj, selected_filaments.begin()->first, calib_info.ams_id, calib_info.slot_id, selected_tray_id);
+            get_tray_ams_and_slot_id(curr_obj, selected_filaments.begin()->tray_id, calib_info.ams_id, calib_info.slot_id, selected_tray_id);
             calib_info.select_ams         = std::to_string(selected_tray_id);
-            calib_info.extruder_id = preset_page->get_extruder_id(calib_info.ams_id);
+            calib_info.extruder_id        = selected_filaments.begin()->extruder_id;
             calib_info.extruder_type      = preset_page->get_extruder_type(calib_info.extruder_id);
-            calib_info.nozzle_volume_type = preset_page->get_nozzle_volume_type(selected_filaments.begin()->second.nozzle_pos_id);
-            calib_info.nozzle_pos_id      = selected_filaments.begin()->second.nozzle_pos_id;
-            calib_info.nozzle_sn          = selected_filaments.begin()->second.nozzle_sn;
-            Preset* preset = selected_filaments.begin()->second.filament_preset;
+            calib_info.nozzle_volume_type = preset_page->get_nozzle_volume_type(selected_filaments.begin()->nozzle_pos_id);
+            calib_info.nozzle_pos_id      = selected_filaments.begin()->nozzle_pos_id;
+            calib_info.nozzle_diameter    = preset_page->get_nozzle_diameter(calib_info.nozzle_pos_id);
+            calib_info.nozzle_sn          = selected_filaments.begin()->nozzle_sn;
+            Preset* preset = selected_filaments.begin()->filament_preset;
             temp_filament_preset = new Preset(preset->type, preset->name + "_temp");
             temp_filament_preset->config = preset->config;
             if (preset->type == Preset::TYPE_FILAMENT)
                 temp_filament_preset->filament_id = preset->filament_id;
 
             calib_info.bed_type = plate_type;
-            calib_info.printer_prest = preset_page->get_printer_preset(curr_obj, preset_page->get_nozzle_diameter(calib_info.extruder_id));
-            calib_info.print_prest = preset_page->get_print_preset();
+            calib_info.printer_prest = preset_page->get_printer_preset(curr_obj, calib_info.nozzle_diameter);
+            calib_info.print_prest = preset_page->get_print_preset(calib_info.nozzle_diameter);
             calib_info.params.mode = CalibMode::Calib_Flow_Rate;
 
             if (stage == CaliPresetStage::CALI_MANUAL_STAGE_1) {
@@ -1359,9 +1448,7 @@ void FlowRateWizard::on_cali_start(CaliPresetStage stage, float cali_value, Flow
                 }
             }
             calib_info.filament_prest = temp_filament_preset;
-
-            std::map<int, DynamicPrintConfig> filament_list = preset_page->get_filament_ams_list();
-            calib_info.filament_color = filament_list[selected_filaments.begin()->first].opt_string("filament_colour", 0u);
+            calib_info.filament_color = get_tray_filament_colour(preset_page->get_filament_ams_list(), selected_filaments.begin()->tray_id);
 
             if (cali_stage > 0) {
                 if (!CalibUtils::calib_flowrate(cali_stage, calib_info, wx_err_string)) {
@@ -1388,13 +1475,15 @@ void FlowRateWizard::on_cali_start(CaliPresetStage stage, float cali_value, Flow
             delete temp_filament_preset;
 
         if (cali_stage == 1) {
-            CalibrationCaliPage *cali_coarse_page = (static_cast<CalibrationCaliPage *>(cali_coarse_step->page));
-            cali_coarse_page->clear_last_job_status();
+            CalibrationCaliPage *cali_coarse_page = (static_cast<CalibrationCaliPage *>(ensure_page(cali_coarse_step)));
+            if (cali_coarse_page)
+                cali_coarse_page->clear_last_job_status();
             preset_page->on_cali_start_job();
         }
         else if (cali_stage == 2) {
-            CalibrationCaliPage *cali_fine_page = (static_cast<CalibrationCaliPage *>(cali_fine_step->page));
-            cali_fine_page->clear_last_job_status();
+            CalibrationCaliPage *cali_fine_page = (static_cast<CalibrationCaliPage *>(ensure_page(cali_fine_step)));
+            if (cali_fine_page)
+                cali_fine_page->clear_last_job_status();
             if (from_page == FlowRatioCaliSource::FROM_PRESET_PAGE) {
                 preset_page->on_cali_start_job();
             }
@@ -1413,8 +1502,8 @@ void FlowRateWizard::on_cali_save()
     if (curr_obj) {
         if (m_cali_method == CalibrationMethod::CALI_METHOD_AUTO) {
             std::vector<std::pair<wxString, float>> new_results;
-            auto save_page = static_cast<CalibrationFlowX1SavePage*>(save_step->page);
-            if (!save_page->get_result(new_results)) {
+            auto save_page = static_cast<CalibrationFlowX1SavePage*>(ensure_page(save_step));
+            if (!save_page || !save_page->get_result(new_results)) {
                 return;
             }
             if (save_page->is_all_failed()) {
@@ -1426,10 +1515,10 @@ void FlowRateWizard::on_cali_save()
             }
 
             std::string old_preset_name;
-            CalibrationPresetPage* preset_page = (static_cast<CalibrationPresetPage*>(preset_step->page));
-            std::map<int, CaliFilamentInfo> selected_filaments = get_cached_selected_filament(curr_obj);
+            // CalibrationPresetPage* preset_page = (static_cast<CalibrationPresetPage*>(preset_step->page));
+            std::vector<CaliFilamentInfo> selected_filaments = get_cached_selected_filament(curr_obj);
             if (!selected_filaments.empty()) {
-                old_preset_name = selected_filaments.begin()->second.filament_preset->name;
+                old_preset_name = selected_filaments.begin()->filament_preset->name;
             }
             for (int i = 0; i < new_results.size(); i++) {
                 std::map<std::string, ConfigOption*> key_value_map;
@@ -1446,19 +1535,22 @@ void FlowRateWizard::on_cali_save()
             msg_dlg.ShowModal();
         }
         else if (m_cali_method == CalibrationMethod::CALI_METHOD_MANUAL) {
+            if (!check_cached_cali_info())
+                return;
+
             float new_flow_ratio = 0.0f;
             wxString new_preset_name = "";
-            if(m_curr_step->page->get_page_type() == CaliPageType::CALI_PAGE_COARSE_SAVE)
+            if(m_curr_step && m_curr_step->page && m_curr_step->page->get_page_type() == CaliPageType::CALI_PAGE_COARSE_SAVE)
             {
-                auto coarse_save_page = static_cast<CalibrationFlowCoarseSavePage*>(m_curr_step->page);
+                auto coarse_save_page = static_cast<CalibrationFlowCoarseSavePage*>(ensure_page(m_curr_step));
                 if (!coarse_save_page->get_result(&new_flow_ratio, &new_preset_name)) {
                     BOOST_LOG_TRIVIAL(info) << "flow_rate_cali: get coarse result failed";
                     return;
                 }
             }
-            else if (m_curr_step->page->get_page_type() == CaliPageType::CALI_PAGE_FINE_SAVE)
+            else if (m_curr_step && m_curr_step->page && m_curr_step->page->get_page_type() == CaliPageType::CALI_PAGE_FINE_SAVE)
             {
-                auto fine_save_page = static_cast<CalibrationFlowFineSavePage*>(m_curr_step->page);
+                auto fine_save_page = static_cast<CalibrationFlowFineSavePage*>(ensure_page(m_curr_step));
                 if (!fine_save_page->get_result(&new_flow_ratio, &new_preset_name)) {
                     BOOST_LOG_TRIVIAL(info) << "flow_rate_cali: get fine result failed";
                     return;
@@ -1473,7 +1565,7 @@ void FlowRateWizard::on_cali_save()
                 return;
 
             std::string old_preset_name;
-            CalibrationPresetPage* preset_page = (static_cast<CalibrationPresetPage*>(preset_step->page));
+            // CalibrationPresetPage* preset_page = (static_cast<CalibrationPresetPage*>(preset_step->page));
             std::map<int, TrayInfo> selected_filaments = get_cached_selected_filament_for_multi_extruder(curr_obj);
             std::map<std::string, ConfigIndexValue> key_value_map = generate_index_key_value(curr_obj, "filament_flow_ratio", new_flow_ratio);
 
@@ -1497,6 +1589,28 @@ void FlowRateWizard::on_cali_save()
     }
     back_preset_info(curr_obj, true);
     show_step(start_step);
+}
+
+bool FlowRateWizard::check_cached_cali_info()
+{
+    if (!curr_obj)
+        return false;
+
+    const float  base_flow_ratio = curr_obj->GetCalib()->GetStashFlowRatio();
+    const size_t preset_count    = curr_obj->GetCalib()->GetSelectedCalibPreset().size();
+    if (preset_count > 0 && base_flow_ratio > 0.0f && base_flow_ratio < 2.0f)
+        return true;
+
+    BOOST_LOG_TRIVIAL(warning) << "flow_rate_cali: cached calibration info invalid, stash_flow_ratio = " << base_flow_ratio
+                               << ", selected_presets_count = " << preset_count;
+    WarningDialog warn_dlg(nullptr, _L("Failed to get calibration parameters. Calibration results can only be obtained on the client that started the calibration."),
+                           wxEmptyString, wxICON_WARNING | wxOK);
+    warn_dlg.ShowModal();
+
+    back_preset_info(curr_obj, true);
+    if (!m_page_steps.empty())
+        show_step(m_page_steps.front());
+    return false;
 }
 
 void FlowRateWizard::update(MachineObject* obj)
@@ -1549,8 +1663,7 @@ std::map<std::string, ConfigIndexValue> FlowRateWizard::generate_index_key_value
     int  index = 0;
     if (!selected_filaments.empty()) {
         TrayInfo tray_info = selected_filaments.begin()->second;
-        // todo multi_extruder: get_extruder_type from obj
-        ExtruderType extruder_type = ExtruderType::etDirectDrive;
+        ExtruderType extruder_type = CalibUtils::get_extruder_type(obj, tray_info.extruder_id);
         index = get_index_for_extruder_parameter(tray_info.preset->config, "filament_flow_ratio", tray_info.extruder_id, extruder_type, tray_info.nozzle_volume_type);
         ConfigIndexValue config_value;
         config_value.index = index;
@@ -1604,15 +1717,18 @@ void FlowRateWizard::on_cali_job_finished(wxString evt_data)
             if (m_curr_step != cali_coarse_step)
                 show_step(cali_coarse_step);
             // change ui, hide
-            static_cast<CalibrationPresetPage*>(preset_step->page)->on_cali_finished_job();
+            if (auto* p = static_cast<CalibrationPresetPage*>(ensure_page(preset_step)))
+                p->on_cali_finished_job();
         }
         else if (cali_stage == 2) {
             if (m_curr_step != cali_fine_step) {
                 show_step(cali_fine_step);
             }
             // change ui, hide
-            static_cast<CalibrationPresetPage*>(preset_step->page)->on_cali_finished_job();
-            static_cast<CalibrationFlowCoarseSavePage*>(coarse_save_step->page)->on_cali_finished_job();
+            if (auto* p = static_cast<CalibrationPresetPage*>(ensure_page(preset_step)))
+                p->on_cali_finished_job();
+            if (auto* p = static_cast<CalibrationFlowCoarseSavePage*>(ensure_page(coarse_save_step)))
+                p->on_cali_finished_job();
         }
         else
             show_step(cali_coarse_step);
@@ -1623,7 +1739,7 @@ void FlowRateWizard::cache_coarse_info(MachineObject *obj)
 {
     if (!obj) return;
 
-    CalibrationFlowCoarseSavePage *coarse_page = (static_cast<CalibrationFlowCoarseSavePage *>(coarse_save_step->page));
+    CalibrationFlowCoarseSavePage *coarse_page = (static_cast<CalibrationFlowCoarseSavePage *>(ensure_page(coarse_save_step)));
     if (!coarse_page)
         return;
 
@@ -1633,6 +1749,10 @@ void FlowRateWizard::cache_coarse_info(MachineObject *obj)
 
     if(!std::isnan(flow_ratio))
         obj->GetCalib()->SetStashFlowRatio(flow_ratio);
+    else {
+        BOOST_LOG_TRIVIAL(warning) << "flow_ratio is NaN, stash NOT updated"
+                                   << ", stash remains = " << obj->GetCalib()->GetStashFlowRatio();
+    }
 
     back_preset_info(obj, false);
 }
@@ -1643,19 +1763,27 @@ MaxVolumetricSpeedWizard::MaxVolumetricSpeedWizard(wxWindow* parent, wxWindowID 
     create_pages();
 }
 
+void MaxVolumetricSpeedWizard::bind_page_events(CalibrationWizardPage* page)
+{
+    page->Bind(EVT_CALI_ACTION, &MaxVolumetricSpeedWizard::on_cali_action, this);
+}
+
 void MaxVolumetricSpeedWizard::create_pages()
 {
-    start_step  = new CalibrationWizardPageStep(new CalibrationMaxVolumetricSpeedStartPage(m_scrolledWindow));
-    preset_step = new CalibrationWizardPageStep(new MaxVolumetricSpeedPresetPage(m_scrolledWindow, m_mode, true));
+    start_step  = new CalibrationWizardPageStep([this]() {
+        return new CalibrationMaxVolumetricSpeedStartPage(m_scrolledWindow);
+    });
+    preset_step = new CalibrationWizardPageStep([this]() {
+        return new MaxVolumetricSpeedPresetPage(m_scrolledWindow, m_mode, true);
+    });
 
     // manual
-    cali_step = new CalibrationWizardPageStep(new CalibrationCaliPage(m_scrolledWindow, m_mode));
-    save_step = new CalibrationWizardPageStep(new CalibrationMaxVolumetricSpeedSavePage(m_scrolledWindow));
-
-    m_all_pages_sizer->Add(start_step->page, 1, wxEXPAND | wxALL, FromDIP(25));
-    m_all_pages_sizer->Add(preset_step->page, 1, wxEXPAND | wxALL, FromDIP(25));
-    m_all_pages_sizer->Add(cali_step->page, 1, wxEXPAND | wxALL, FromDIP(25));
-    m_all_pages_sizer->Add(save_step->page, 1, wxEXPAND | wxALL, FromDIP(25));
+    cali_step = new CalibrationWizardPageStep([this]() {
+        return new CalibrationCaliPage(m_scrolledWindow, m_mode);
+    });
+    save_step = new CalibrationWizardPageStep([this]() {
+        return new CalibrationMaxVolumetricSpeedSavePage(m_scrolledWindow);
+    });
 
     m_page_steps.push_back(start_step);
     m_page_steps.push_back(preset_step);
@@ -1666,18 +1794,8 @@ void MaxVolumetricSpeedWizard::create_pages()
         m_page_steps[i]->chain(m_page_steps[i + 1]);
     }
 
-    for (int i = 0; i < m_page_steps.size(); i++) {
-        m_page_steps[i]->page->Hide();
-        m_page_steps[i]->page->Bind(EVT_CALI_ACTION, &MaxVolumetricSpeedWizard::on_cali_action, this);
-    }
-
-    for (auto page_step : m_page_steps) {
-        page_step->page->Hide();
-    }
-
     if (!m_page_steps.empty())
         show_step(m_page_steps.front());
-    return;
 }
 
 void MaxVolumetricSpeedWizard::on_cali_action(wxCommandEvent& evt)
@@ -1710,7 +1828,9 @@ void MaxVolumetricSpeedWizard::on_cali_start()
     std::string setting_id;
     BedType     plate_type = BedType::btDefault;
 
-    CalibrationPresetPage *preset_page = (static_cast<CalibrationPresetPage *>(preset_step->page));
+    CalibrationPresetPage *preset_page = (static_cast<CalibrationPresetPage *>(ensure_page(preset_step)));
+    if (!preset_page)
+        return;
 
     preset_page->get_preset_info(nozzle_dia, plate_type);
 
@@ -1730,7 +1850,7 @@ void MaxVolumetricSpeedWizard::on_cali_start()
     }
     params.mode = m_mode;
 
-    std::map<int, CaliFilamentInfo> selected_filaments = preset_page->get_selected_filaments();
+    std::vector<CaliFilamentInfo> selected_filaments = preset_page->get_selected_filaments();
     if (selected_filaments.empty()) {
         MessageDialog msg_dlg(nullptr, _L("Please select filament to calibrate."), wxEmptyString, wxICON_WARNING | wxOK);
         msg_dlg.ShowModal();
@@ -1742,22 +1862,22 @@ void MaxVolumetricSpeedWizard::on_cali_start()
     calib_info.dev_id = curr_obj->get_dev_id();
     if (!selected_filaments.empty()) {
         int selected_tray_id = 0;
-        get_tray_ams_and_slot_id(curr_obj, selected_filaments.begin()->first, calib_info.ams_id, calib_info.slot_id, selected_tray_id);
-        calib_info.select_ams     = std::to_string(selected_tray_id);
-        calib_info.extruder_id        = preset_page->get_extruder_id(calib_info.ams_id);
+        get_tray_ams_and_slot_id(curr_obj, selected_filaments.begin()->tray_id, calib_info.ams_id, calib_info.slot_id, selected_tray_id);
+        calib_info.select_ams         = std::to_string(selected_tray_id);
+        calib_info.extruder_id        = selected_filaments.begin()->extruder_id;
         calib_info.extruder_type      = preset_page->get_extruder_type(calib_info.extruder_id);
-        calib_info.nozzle_volume_type = preset_page->get_nozzle_volume_type(selected_filaments.begin()->second.nozzle_pos_id);
-        calib_info.filament_prest = selected_filaments.begin()->second.filament_preset;
-        calib_info.nozzle_pos_id = selected_filaments.begin()->second.nozzle_pos_id;
-        calib_info.nozzle_sn = selected_filaments.begin()->second.nozzle_sn;
-        std::map<int, DynamicPrintConfig> filament_list = preset_page->get_filament_ams_list();
-        calib_info.filament_color = filament_list[selected_filaments.begin()->first].opt_string("filament_colour", 0u);
+        calib_info.nozzle_volume_type = preset_page->get_nozzle_volume_type(selected_filaments.begin()->nozzle_pos_id);
+        calib_info.filament_prest     = selected_filaments.begin()->filament_preset;
+        calib_info.nozzle_pos_id      = selected_filaments.begin()->nozzle_pos_id;
+        calib_info.nozzle_sn          = selected_filaments.begin()->nozzle_sn;
+        calib_info.filament_color     = get_tray_filament_colour(preset_page->get_filament_ams_list(), selected_filaments.begin()->tray_id);
     }
 
     calib_info.bed_type      = plate_type;
     calib_info.process_bar   = preset_page->get_sending_progress_bar();
-    calib_info.printer_prest = preset_page->get_printer_preset(curr_obj, preset_page->get_nozzle_diameter(calib_info.extruder_id));
-    calib_info.print_prest   = preset_page->get_print_preset();
+    calib_info.nozzle_diameter = preset_page->get_nozzle_diameter(calib_info.nozzle_pos_id);
+    calib_info.printer_prest = preset_page->get_printer_preset(curr_obj, calib_info.nozzle_diameter);
+    calib_info.print_prest   = preset_page->get_print_preset(calib_info.nozzle_diameter);
 
     wxString wx_err_string;
     CalibUtils::calib_max_vol_speed(calib_info, wx_err_string);
@@ -1769,8 +1889,9 @@ void MaxVolumetricSpeedWizard::on_cali_start()
 
     preset_page->on_cali_start_job();
 
-    CalibrationCaliPage* cali_page = (static_cast<CalibrationCaliPage*>(cali_step->page));
-    cali_page->clear_last_job_status();
+    CalibrationCaliPage* cali_page = (static_cast<CalibrationCaliPage*>(ensure_page(cali_step)));
+    if (cali_page)
+        cali_page->clear_last_job_status();
 
     if (curr_obj) { curr_obj->calib_send_status = CalibSendStatus::SENDING; }
 }
@@ -1780,15 +1901,15 @@ void MaxVolumetricSpeedWizard::on_cali_save()
     std::string old_preset_name;
     std::string new_preset_name;
 
-    CalibrationPresetPage *preset_page = (static_cast<CalibrationPresetPage *>(preset_step->page));
-    std::map<int, CaliFilamentInfo> selected_filaments = get_cached_selected_filament(curr_obj);
+    // CalibrationPresetPage *preset_page = (static_cast<CalibrationPresetPage *>(ensure_page(preset_step)));
+    std::vector<CaliFilamentInfo> selected_filaments = get_cached_selected_filament(curr_obj);
     if (!selected_filaments.empty()) {
-        old_preset_name = selected_filaments.begin()->second.filament_preset->name;
+        old_preset_name = selected_filaments.begin()->filament_preset->name;
     }
 
     double value = 0;
-    CalibrationMaxVolumetricSpeedSavePage *save_page = (static_cast<CalibrationMaxVolumetricSpeedSavePage *>(save_step->page));
-    if (!save_page->get_save_result(value, new_preset_name)) {
+    CalibrationMaxVolumetricSpeedSavePage *save_page = (static_cast<CalibrationMaxVolumetricSpeedSavePage *>(ensure_page(save_step)));
+    if (!save_page || !save_page->get_save_result(value, new_preset_name)) {
         BOOST_LOG_TRIVIAL(info) << "max_volumetric_speed_cali: get result failed";
         return;
     }
@@ -1823,7 +1944,8 @@ void MaxVolumetricSpeedWizard::on_cali_job_finished(wxString evt_data)
         }
     }
     // change ui, hide
-    static_cast<CalibrationPresetPage*>(preset_step->page)->on_cali_finished_job();
+    if (auto* p = static_cast<CalibrationPresetPage*>(ensure_page(preset_step)))
+        p->on_cali_finished_job();
 }
 
 void MaxVolumetricSpeedWizard::on_device_connected(MachineObject *obj)

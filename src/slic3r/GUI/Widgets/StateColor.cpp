@@ -5,43 +5,51 @@ static bool gDarkMode = false;
 
 static bool operator<(wxColour const &l, wxColour const &r) { return l.GetRGBA() < r.GetRGBA(); }
 
+// Light → dark color mapping
 static std::map<wxColour, wxColour> gDarkColors{
-    {"#00AE42", "#21A452"},/*green*/
-    {"#1F8EEA", "#2778D2"},/*blue*/
-    {"#FF6F00", "#D15B00"},
-    {"#D01B1B", "#BB2A3A"},/*red*/
-    {"#262E30", "#EFEFF0"},/*black*/
+    {ThemeColor::BrandGreen,  "#21A452"},/*green*/
+    {ThemeColor::BrandGreenPressed, "#1C8A46"},
+    {ThemeColor::BrandGreenHovered, "#37B865"},
+    // {"#1F8EEA", "#2778D2"},/*blue*/ -- dead, only used by disabled Notebook.cpp:80 OnPaint
+    {ThemeColor::Warning,     "#D15B00"},
+    {ThemeColor::Danger,      "#BB2A3A"},/*red*/
+    {ThemeColor::Link,        "#479EF5"},/*blue*/
+    {ThemeColor::TextPrimary, "#EFEFF0"},/*black*/
     {"#2C2C2E", "#B3B3B4"},/*black*/
     {"#E5E7EB", "#374151"},/*gray200 -> gray800*/
-    {"#6B6B6B", "#818183"},/*gray -> */
+    {ThemeColor::TextMuted,   "#818183"},/*gray -> */    // same hex as Grey700
+    {ThemeColor::TextMutedBright, "#B7B7BB"}, // #fff @ 60% opacity over Grey300's dark mapping
     {"#ACACAC", "#54545A"},/*gray -> */
-    {"#EEEEEE", "#4C4C55"},/*gray -> */
-    {"#E8E8E8", "#3E3E45"},
-    {"#323A3D", "#E5E5E4"},
-    {"#FFFFFF", "#2D2D31"},
-    {"#F8F8F8", "#36363C"},
-    {"#F1F1F1", "#36363B"},
+    {ThemeColor::Grey300,     "#4C4C55"},/*gray -> */
+    {ThemeColor::Grey350,     "#3E3E45"},
+    {ThemeColor::TextSecondary, "#E5E5E4"}, // #323A3D
+    {ThemeColor::TextDisabled,  "#5A5A5A"}, // #909090
+    {ThemeColor::White,       "#2D2D31"},
+    {ThemeColor::Grey200,     "#36363C"},
+    {ThemeColor::Grey250,     "#36363B"},
     {"#3B4446", "#2D2D30"},
-    {"#CECECE", "#54545B"},
+    {ThemeColor::Grey400,     "#54545B"},
     {"#DBFDD5", "#3B3B40"},
     {"#000000", "#FFFFFE"},
     {"#F4F4F4", "#36363D"},
     {"#F7F7F7", "#333337"},
     {"#DBDBDB", "#4A4A51"},
-    {"#EDFAF2", "#283232"},
+    {ThemeColor::LightGreen,  "#283232"},
     {"#323A3C", "#E5E5E6"},
     {"#6B6B6A", "#B3B3B5"},
     {"#303A3C", "#E5E5E5"},
     {"#FEFFFF", "#242428"},
-    {"#A6A9AA", "#2D2D29"},
+    {ThemeColor::Grey450,     "#2D2D29"}, // #A6A9AA
     {"#363636", "#B2B3B5"},
     {"#F0F0F1", "#404040"},
-    {"#9E9E9E", "#53545A"},
+    {ThemeColor::Grey500,     "#53545A"},
     {"#D7E8DE", "#1F2B27"},
     {"#2B3436", "#808080"},
     {"#ABABAB", "#ABABAB"},
     {"#D9D9D9", "#2D2D32"},
-    {"#EBF9F0", "#293F34"}
+    {"#EBF9F0", "#293F34"},
+    {"#DBFDE7", "#1F3529"},
+    {"#ADADAD", "#D2D2D2"}
     //{"#F0F0F0", "#4C4C54"},
 };
 

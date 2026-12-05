@@ -1,6 +1,8 @@
 #ifndef slic3r_GUI_App_hpp_
 #define slic3r_GUI_App_hpp_
 
+#include <atomic>
+#include <functional>
 #include <memory>
 #include <string>
 #include "ImGuiWrapper.hpp"
@@ -13,15 +15,21 @@
 #include "slic3r/Utils/NetworkAgent.hpp"
 #include "slic3r/GUI/WebViewDialog.hpp"
 #include "slic3r/GUI/WebUserLoginDialog.hpp"
-#include "slic3r/GUI/BindDialog.hpp"
 #include "slic3r/GUI/HMS.hpp"
+#include "slic3r/GUI/fila_manager/wgtFilaManagerStore.h"
+#include "slic3r/GUI/fila_manager/wgtFilaManagerSync.h"
+#include "slic3r/GUI/fila_manager/wgtFilaManagerCloudClient.h"
+#include "slic3r/GUI/fila_manager/wgtFilaManagerCloudSync.h"
+#include "slic3r/GUI/fila_manager/wgtFilaManagerCloudDispatcher.h"
 #include "slic3r/GUI/Jobs/UpgradeNetworkJob.hpp"
 #include "slic3r/GUI/HttpServer.hpp"
 #include "slic3r/GUI/UnsavedChangesDialog.hpp"
 #include "../Utils/PrintHost.hpp"
 #include "slic3r/GUI/GLEnums.hpp"
+#include "slic3r/Utils/VersionPolicyManager.hpp"
 
 #include <wx/app.h>
+#include <wx/timer.h>
 #include <wx/colour.h>
 #include <wx/font.h>
 #include <wx/string.h>
@@ -31,6 +39,7 @@
 
 #include <mutex>
 #include <stack>
+#include "libslic3r/Log.hpp"
 
 #ifdef __APPLE__
 #include <IOKit/pwr_mgt/IOPMLib.h>
@@ -64,6 +73,7 @@ namespace Slic3r {
 
 class AppConfig;
 class FilamentColorCodeQuery;
+class GLShaderProgram;
 class PresetBundle;
 class PresetUpdater;
 class ModelObject;
@@ -74,6 +84,8 @@ class NetworkAgent;
 class TaskManager;
 
 namespace GUI{
+
+enum class WebRequestSource;
 
 class RemovableDriveManager;
 class OtherInstanceMessageHandler;
@@ -87,11 +99,12 @@ class ParamsPanel;
 class NotificationManager;
 struct GUI_InitParams;
 class ParamsDialog;
-class HMSQuery;
+class HMSQueryMgr;
 class ModelMallDialog;
 class PingCodeBindDialog;
 class NetworkErrorDialog;
 class OpenGLManager;
+class PreferencesDialog;
 
 enum FileType
 {
@@ -185,6 +198,7 @@ public:
                 }
             }
             catch (...) {
+                BOOST_LOG_TRIVIAL(warning) << current_exception_message();
                 ;
             }
         }
@@ -218,6 +232,7 @@ public:
                 }
             }
             catch (...) {
+                BOOST_LOG_TRIVIAL(warning) << current_exception_message();
                 return -1;
             }
         }
@@ -247,6 +262,13 @@ struct TryLoadLastMachine
     boost::thread local_bind_thread;
 };
 
+enum class MonitorCtrlId {
+    NozzleTemp, BedTemp, ChamberTemp, AxisMove, Extrude,
+    PrintSpeed, Fan, Lamp, NozzleRack, SelectExtruder
+};
+
+enum class UepFamilyGate : int { Free = 0, ForceOn = 1, ForceOff = 2 };
+
 class GUI_App : public wxApp
 {
 public:
@@ -261,9 +283,44 @@ public:
 private:
     bool            m_initialized { false };
     bool            m_post_initialized { false };
+    // Home shell paint is signaled from JS. GL init waits on that callback or a
+    // one-shot timer so post_init() does not pump the event loop from idle.
+    enum class HomeGlWait : unsigned char { Idle, WaitPaint, WaitPresent, Done };
+    HomeGlWait      m_home_gl_wait{ HomeGlWait::Idle };
+    bool            m_home_gl_slow_bootup{ false };
+    bool            m_home_gl_init_ran{ false };
+    wxTimer         m_home_gl_timer;
+    void            begin_home_gl_wait(bool slow_bootup);
+    void            on_home_shell_painted();
+    void            on_home_gl_timer(wxTimerEvent& evt);
+    void            run_deferred_gl_init();
+    // While true, Plater::on_config_change is a no-op. Held across MainFrame
+    // construction and load_current_presets, then cleared before Show().
+    // PlaterConfigChangeSuspend (GUI_App.cpp) is the only writer.
+    bool            m_plater_on_config_change_suspended { false };
+    friend class PlaterConfigChangeSuspend;
+    // Caller must already have released the suspend guard. Applies one
+    // full_config when apply_full_config is set, then the printer preset so
+    // the bed model and edge textures match a normal preset load. Skipped
+    // for the startup G-code viewer, whose update_layout() bed must stay 200x200.
+    void            finish_suspended_plater_config(bool apply_full_config);
     bool            m_app_conf_exists{ false };
     EAppMode        m_app_mode{ EAppMode::Editor };
     bool            m_is_recreating_gui{ false };
+#if defined(__WXOSX__)
+    // STUDIO-18472: after the Filament Manager WKWebView has churned (tab visit +
+    // language-switch GUI rebuilds) macOS stops reliably waking the run loop to
+    // dispatch wx pending events (wxQueueEvent / wxPostEvent). This strands
+    // deferred actions: the post-rebuild project restore (blank prepare canvas)
+    // and the top tab-bar page switches (ButtonsListCtrl posts the selection via
+    // wxPostEvent -> tab clicks appear dead) until some unrelated wakeup occurs.
+    // A wxTimer is backed by a CFRunLoopTimer that fires regardless of run-loop
+    // state, so we use it to drain the pending-event queue ourselves. Armed once
+    // a rebuild has happened and left running for the session; the
+    // HasPendingEvents() guard keeps the idle cost negligible.
+    wxTimer         m_macos_pending_pump_timer;
+    void            on_macos_pending_pump(wxTimerEvent& evt);
+#endif
 #ifdef __linux__
     bool            m_opengl_initialized{ false };
 #endif
@@ -318,6 +375,13 @@ private:
     Slic3r::UserManager* m_user_manager { nullptr };
     Slic3r::TaskManager* m_task_manager { nullptr };
     NetworkAgent* m_agent { nullptr };
+
+    wgtFilaManagerStore*            m_fila_manager_store        { nullptr };
+    wgtFilaManagerSync*             m_fila_manager_sync         { nullptr };
+    wgtFilaManagerCloudClient*      m_fila_manager_cloud_client { nullptr };
+    wgtFilaManagerCloudSync*        m_fila_manager_cloud_sync   { nullptr };
+    wgtFilaManagerCloudDispatcher*  m_fila_manager_cloud_disp   { nullptr };
+    bool                            m_disable_fila_manager      { false };
     std::vector<std::string> need_delete_presets;   // store setting ids of preset
     std::vector<bool> m_create_preset_blocked { false, false, false, false, false, false }; // excceed limit
     bool m_networking_compatible { false };
@@ -331,7 +395,7 @@ private:
     VersionInfo version_info;
     VersionInfo privacy_version_info;
     static std::string version_display;
-    HMSQuery    *hms_query { nullptr };
+    HMSQueryMgr *hms_query_mgr { nullptr };
     FilamentColorCodeQuery* m_filament_color_code_query{ nullptr };
 
     boost::thread    m_sync_update_thread;
@@ -343,8 +407,24 @@ private:
     wxString         m_info_dialog_content;
     wxString         m_install_preset_fail_text;
     HttpServer       m_http_server;
+#if !BBL_RELEASE_TO_PUBLIC
+    std::function<void(const nlohmann::json&)> m_fila_debug_sink;
+#endif
 
     boost::thread    m_check_cert_thread;
+    boost::thread    m_minors_decisions_thread;
+    std::atomic<MinorDecision> m_remote_control_minor_decision{MinorDecision::Allow};
+    std::atomic<UepFamilyGate> m_uep_family_gate{UepFamilyGate::Free};
+    std::atomic<MinorDecision> m_access_maker_world{MinorDecision::Allow};
+    std::atomic<MinorDecision> m_access_maker_lab{MinorDecision::Allow};
+    std::atomic<MinorDecision> m_access_maker_supply{MinorDecision::Allow};
+    // The cloud-preset sync prompt is held back until the minors decisions return,
+    // so a force-logged-out minor account never sees it.
+    bool             m_minors_decisions_pending{false};
+    bool             m_sync_prompt_deferred{false};
+    // UEP (Join User Experience Program) decision is re-fetched when Preferences
+    // opens; the open dialog is tracked here so the result can refresh its checkbox.
+    PreferencesDialog* m_preferences_dialog{nullptr};
     TryLoadLastMachine m_load_last_machine;
 
 public:
@@ -354,6 +434,7 @@ public:
     bool            OnInit() override;
     int             OnExit() override;
     bool            initialized() const { return m_initialized; }
+    bool            plater_on_config_change_suspended() const { return m_plater_on_config_change_suspended; }
     inline bool     is_enable_multi_machine() { return this->app_config&& this->app_config->get("enable_multi_machine") == "true"; }
 
     std::map<std::string, bool> test_url_state;
@@ -365,11 +446,36 @@ public:
 
     bool get_app_conf_exists() { return m_app_conf_exists; }
     void show_message_box(std::string msg) { wxMessageBox(msg); }
+    // BBS: warn before a mesh-rebuilding op (repair/simplify/smooth/boolean) that
+    // painting is transferred by best-effort approximation and may be imperfect.
+    // Returns true if the user chooses to continue.
+    bool confirm_mesh_paint_warning();
     EAppMode get_app_mode() const { return m_app_mode; }
     Slic3r::DeviceManager* getDeviceManager() { return m_device_manager; }
     bool                   is_blocking_printing(MachineObject *obj_ = nullptr);
     Slic3r::TaskManager*   getTaskManager() { return m_task_manager; }
-    HMSQuery* get_hms_query() { return hms_query; }
+    wgtFilaManagerStore*            fila_manager_store()        { return m_fila_manager_store; }
+    wgtFilaManagerSync*             fila_manager_sync()         { return m_fila_manager_sync; }
+    wgtFilaManagerCloudClient*      fila_manager_cloud_client() { return m_fila_manager_cloud_client; }
+    wgtFilaManagerCloudSync*        fila_manager_cloud_sync()   { return m_fila_manager_cloud_sync; }
+    wgtFilaManagerCloudDispatcher*  fila_manager_cloud_disp()   { return m_fila_manager_cloud_disp; }
+    bool                            is_fila_manager_disabled() const { return m_disable_fila_manager; }
+    void notify_new_rfid_filament(const std::string& ams_id, const std::string& slot_id);
+    void open_new_official_filament_hint(const std::string& ams_id, const std::string& slot_id);
+#if !BBL_RELEASE_TO_PUBLIC
+    void set_fila_debug_sink(std::function<void(const nlohmann::json&)> sink)
+    {
+        m_fila_debug_sink = std::move(sink);
+    }
+#else
+    void set_fila_debug_sink(std::function<void(const nlohmann::json&)> /*sink*/) {}
+#endif
+    void emit_fila_debug_log(const std::string& category,
+                             const std::string& level,
+                             const std::string& title,
+                             const std::string& summary,
+                             const nlohmann::json& detail = nlohmann::json::object());
+    HMSQueryMgr* get_hms_query_mgr() { return hms_query_mgr; }
     NetworkAgent* getAgent() { return m_agent; }
     FilamentColorCodeQuery* get_filament_color_code_query();
     bool is_editor() const { return m_app_mode == EAppMode::Editor; }
@@ -415,7 +521,13 @@ public:
     void            UpdateDlgDarkUI(wxDialog* dlg);
     void            UpdateFrameDarkUI(wxFrame* dlg);
     // update color mode for DataViewControl
-    void            UpdateDVCDarkUI(wxDataViewCtrl* dvc, bool highlited = false);
+    /**
+     * \brief Apply the dark-mode theme to a wxDataViewCtrl and its header.
+     * \param dvc         Control to theme.
+     * \param highlited   Use the highlighted dark background.
+     * \param header_font Optional header font; nullptr keeps the app's normal font.
+     */
+    void            UpdateDVCDarkUI(wxDataViewCtrl* dvc, bool highlited = false, const wxFont* header_font = nullptr);
     // update color mode for panel including all static texts controls
     void            UpdateAllStaticTextDarkUI(wxWindow* parent);
     void            init_fonts();
@@ -464,7 +576,11 @@ public:
     void            import_model(wxWindow *parent, wxArrayString& input_files) const;
     void            load_gcode(wxWindow* parent, wxString& input_file) const;
 
-    wxString        transition_tridid(int trid_id) const;
+    wxString        transition_tridid(int trid_id, std::optional<int> total_extruder_count = std::nullopt, MachineObject* obj = nullptr) const;
+    wxString        transition_tridid_legacy(int trid_id, std::optional<int> total_extruder_count = std::nullopt) const;
+    // Hotend-rack machines: own feeds are nozzle-scoped ("9" / "9-Ext"), while
+    // external AMS units keep their global letter code ("A1" / "HT-A").
+    wxString        transition_tridid_rack(int trid_id, MachineObject* obj) const;
     void            ShowUserGuide();
     void            ShowDownNetPluginDlg(bool post_login = false);
     void            ShowUserLogin(bool show = true);
@@ -473,15 +589,32 @@ public:
     void            request_login(bool show_user_info = false);
     bool            check_login();
     void            get_login_info();
+    void            sync_left_server_connect_status();
     bool            is_user_login();
+    bool            is_monitor_ctrl_blocked(MonitorCtrlId which);
+    bool            is_monitor_ctrl_force_disabled();
+    bool            is_uep_force_disabled();   // Join User Experience Program (Preferences): locked (allow/deny)
+    bool            is_uep_force_checked();    // Join User Experience Program: guardian-enabled (allow) -> checked
+    bool            is_maker_world_access_disabled();    // homepage: MakerWorld (Online Models) access gate (decision != Allow)
+    bool            is_maker_lab_access_disabled();      // homepage: MakerLab access gate (decision != Allow)
+    bool            is_maker_supply_access_disabled();   // homepage: Maker's Supply access gate (decision != Allow)
+    void            fetch_minors_decisions();
+    void            fetch_uep_decision();   // UEP-only fetch, triggered when Preferences opens
+    bool            apply_uep_gate(UepFamilyGate new_gate, bool force);
+    std::string     fetch_family_hub_signin_url();      // fetch child-registration key (needs valid token) and build the family-hub sign-in url; "" on failure
+    void            force_logout_uep_login_invalid(const std::string& signin_url);   // minor account not linked to a guardian -> force logout
+    void            set_preferences_dialog(PreferencesDialog* dlg) { m_preferences_dialog = dlg; }
+    void            refresh_monitor_ctrl_area_ui();
+    void            refresh_homepage_access_ui();
 
     void            request_user_login(int online_login = 0);
     void            request_user_handle(int online_login = 0);
     void            request_user_logout();
     int             request_user_unbind(std::string dev_id);
-    std::string     handle_web_request(std::string cmd);
+    std::string     handle_web_request(std::string cmd, WebRequestSource source);
     void            handle_script_message(std::string msg);
     void            request_model_download(wxString url);
+    std::string     sanitize_download_url(const std::string& url);
     void            download_project(std::string project_id);
     void            request_project_download(std::string project_id);
     void            request_open_project(std::string project_id);
@@ -504,8 +637,9 @@ public:
     void            check_update(bool show_tips, int by_user);
     void            check_new_version(bool show_tips = false, int by_user = 0);
     void            check_cert();
+    void            post_device_region();
     bool            process_network_msg(std::string dev_id, std::string msg);
-    void            check_beta_version();
+    void            check_beta_version(bool show_tips_when_no_beta = false);
     void            request_new_version(int by_user);
     void            enter_force_upgrade();
     void            set_skip_version(bool skip = true);
@@ -531,12 +665,67 @@ public:
     void            report_consent(std::string expand);
     void            check_track_enable();
 
+    /**
+     * @brief Asks the cloud version policy about a check point.
+     *
+     * Only answers what the policy says. Showing a VersionPolicyDialog and
+     * deciding what its buttons do is left to the caller, since what a hit
+     * means differs per check point.
+     *
+     * @param point Check point to evaluate.
+     * @return The hits, if any. An empty result means the caller may carry on
+     *         silently, which is also what any failure below resolves to.
+     * @note Does not throw and performs no network I/O.
+     */
+    PolicyCheckResult check_version_policy(PolicyCheckPoint point);
+
+    /**
+     * @brief Shows the policy that matched at startup, if any.
+     *
+     * Quits the application on a block: such a version must not reach the
+     * workspace at all.
+     */
+    void            check_startup_version_policy();
+
+    /**
+     * @brief Shows the policy that guards slicing, if any.
+     *
+     * Call it on an explicit slice request, before any slicing work starts.
+     *
+     * @return true when slicing may go ahead: nothing matched, or the user
+     *         chose to continue through a warning. A block always returns false.
+     */
+    bool            check_slice_version_policy();
+
+    /**
+     * @brief Silent (no dialog) test of whether the current version is hard-blocked
+     *        from slicing by the cloud policy.
+     *
+     * Use it to short-circuit expensive pre-slice work (AMS sync checks, first-time
+     * tutorial popups) without raising the policy dialog. The single user-facing
+     * dialog is still raised by check_slice_version_policy() at the actual slice.
+     *
+     * @return true only when a BeforeSlice policy of severity "block" matches; a
+     *         warning-only match or no match returns false.
+     */
+    bool            is_slice_version_blocked();
+
+    /**
+     * @brief Shows the policy that guards printing, if any.
+     *
+     * Call it right before the send to printer dialog would come up.
+     *
+     * @return true when the dialog may come up: nothing matched, or the user
+     *         chose to continue through a warning. A block always returns false.
+     */
+    bool            check_send_print_version_policy();
+
     static bool     catch_error(std::function<void()> cb, const std::string& err);
 
     //for helio slice
     bool            is_helio_enable();
     static void     request_helio_pat(std::function<void(std::string)> func);
-    static void     request_helio_supported_data();
+    static void     request_helio_supported_data(bool force_refresh = false);
 	//static std::vector<Slic3r::HelioQuery::SupportedPrinters> get_helio_support_printer_model();
 
     void                                               persist_window_geometry(wxTopLevelWindow *window, bool default_maximized = false);
@@ -584,10 +773,10 @@ public:
     wxString 		current_language_code_safe() const;
     bool            is_localized() const { return m_wxLocale->GetLocale() != "English"; }
 
-    void            open_preferences(size_t open_on_tab = 0, const std::string& highlight_option = std::string());
+    void            open_preferences();
 
     void            report_consent_common(bool agree, std::string scene, std::string formID);
-    virtual bool OnExceptionInMainLoop() override;
+    virtual bool OnExceptionInMainLoop();
     // Calls wxLaunchDefaultBrowser if user confirms in dialog.
     bool            open_browser_with_warning_dialog(const wxString& url, int flags = 0);
 #ifdef __APPLE__
@@ -616,6 +805,7 @@ public:
     PingCodeBindDialog* m_ping_code_binding_dialog{ nullptr };
 
     NetworkErrorDialog* m_server_error_dialog { nullptr };
+    bool            m_homepage_server_connect_failed { false };
 
     void            set_download_model_url(std::string url) {m_mall_model_download_url = url;}
     void            set_download_model_name(std::string name) {m_mall_model_download_name = name;}
@@ -725,6 +915,11 @@ public:
 
     void update_log_sink_region();
 
+    // Apply a "severity_level" string (fatal/error/warning/info/debug/trace) to
+    // both the Boost.Log and wx logging verbosity, keeping them in sync. Single
+    // entry point used at init and by the preference combobox.
+    void set_severity_level(const std::string &level);
+
 private:
     int             updating_bambu_networking();
     bool            on_init_inner();
@@ -780,6 +975,7 @@ bool has_filaments(const std::vector<string>& model_filaments);
 static std::vector<wxLanguage> s_supported_languages = {
     wxLANGUAGE_ENGLISH,
     wxLANGUAGE_CHINESE_SIMPLIFIED,
+    wxLANGUAGE_CHINESE_TRADITIONAL,
     wxLANGUAGE_GERMAN,
     wxLANGUAGE_FRENCH,
     wxLANGUAGE_SPANISH,
@@ -794,7 +990,12 @@ static std::vector<wxLanguage> s_supported_languages = {
     wxLANGUAGE_UKRAINIAN,
     wxLANGUAGE_PORTUGUESE_BRAZILIAN,
     wxLANGUAGE_TURKISH,
-    wxLANGUAGE_POLISH
+    wxLANGUAGE_POLISH,
+    wxLANGUAGE_THAI,
+    wxLANGUAGE_ROMANIAN,
+    wxLANGUAGE_GREEK,
+    wxLANGUAGE_INDONESIAN,
+    wxLANGUAGE_VIETNAMESE
 };
 } // namespace GUI
 } // Slic3r

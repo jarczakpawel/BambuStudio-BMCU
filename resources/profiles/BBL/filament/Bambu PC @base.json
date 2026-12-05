@@ -5,19 +5,25 @@
     "from": "system",
     "filament_id": "GFC00",
     "instantiation": "false",
-    "filament_vendor": [
-        "Bambu Lab"
-    ],
     "filament_cost": [
-        "39.99"
-    ],
-    "filament_flow_ratio": [
-        "0.94"
+        "36.99"
     ],
     "filament_density": [
         "1.185"
     ],
+    "filament_flow_ratio": [
+        "0.94"
+    ],
+    "filament_vendor": [
+        "Bambu Lab"
+    ],
+    "fins_extrude_safe_temp": [
+        "117"
+    ],
     "impact_strength_z": [
         "9.0"
+    ],
+    "temperature_vitrification": [
+        "90"
     ]
 }

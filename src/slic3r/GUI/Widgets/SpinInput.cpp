@@ -4,6 +4,9 @@
 #include "TextCtrl.h"
 
 #include <wx/dcgraph.h>
+#include <wx/recguard.h>
+
+wxDEFINE_EVENT(EVT_SPINCTRL_TEXT, wxCommandEvent);
 
 BEGIN_EVENT_TABLE(SpinInput, wxPanel)
 
@@ -23,6 +26,7 @@ END_EVENT_TABLE()
 SpinInput::SpinInput()
     : label_color(std::make_pair(0x909090, (int) StateColor::Disabled), std::make_pair(0x6B6B6B, (int) StateColor::Normal))
     , text_color(std::make_pair(0x909090, (int) StateColor::Disabled), std::make_pair(0x262E30, (int) StateColor::Normal))
+    , text_updating(false)
 {
     radius = 0;
     border_width     = 1;
@@ -63,10 +67,18 @@ void SpinInput::Create(wxWindow *parent,
     text_ctrl->SetForegroundColour(text_color.colorForStates(state_handler.states()));
     text_ctrl->SetInitialSize(text_ctrl->GetBestSize());
     state_handler.attach_child(text_ctrl);
+    text_ctrl->Bind(wxEVT_TEXT, &SpinInput::onTextChanged, this);
     text_ctrl->Bind(wxEVT_KILL_FOCUS, &SpinInput::onTextLostFocus, this);
     text_ctrl->Bind(wxEVT_TEXT_ENTER, &SpinInput::onTextEnter, this);
     text_ctrl->Bind(wxEVT_KEY_DOWN, &SpinInput::keyPressed, this);
     text_ctrl->Bind(wxEVT_RIGHT_DOWN, [this](auto &e) {}); // disable context menu
+    text_ctrl->Bind(wxEVT_SET_FOCUS, [this](wxFocusEvent &e) {
+        e.Skip();
+        CallAfter([this]() {
+            if (text_ctrl->HasFocus())
+                text_ctrl->SelectAll();
+        });
+    });
     button_inc = createButton(true);
     button_dec = createButton(false);
     delta      = 0;
@@ -104,6 +116,31 @@ void SpinInput::SetTextColor(StateColor const &color)
     state_handler.update_binds();
 }
 
+void SpinInput::SetWarning(bool warning)
+{
+    if (m_warning == warning)
+        return;
+    m_warning = warning;
+    if (warning) {
+        m_normal_border_color = border_color;
+        m_normal_text_color   = text_color;
+        // Only the active states turn orange; the disabled look stays as it was
+        StateColor border = border_color;
+        border.setColorForStates(ThemeColor::Warning, StateColor::Normal);
+        border.setColorForStates(ThemeColor::Warning, StateColor::Hovered);
+        StateColor text = text_color;
+        text.setColorForStates(ThemeColor::Warning, StateColor::Normal);
+        SetBorderColor(border);
+        SetTextColor(text);
+    } else {
+        SetBorderColor(m_normal_border_color);
+        SetTextColor(m_normal_text_color);
+    }
+    text_ctrl->SetForegroundColour(text_color.colorForStates(state_handler.states()));
+    text_ctrl->Refresh();
+    Refresh();
+}
+
 void SpinInput::SetSize(wxSize const &size)
 {
     StaticBox::SetSize(size);
@@ -122,7 +159,9 @@ void SpinInput::SetValue(int value)
     if (value < min) value = min;
     else if (value > max) value = max;
     this->val = value;
+    text_updating = true;
     text_ctrl->SetValue(wxString::FromDouble(value));
+    text_updating = false;
 }
 
 int SpinInput::GetValue()const
@@ -134,6 +173,8 @@ void SpinInput::SetRange(int min, int max)
 {
     this->min = min;
     this->max = max;
+    if (min < 0)
+        text_ctrl->SetValidator(wxTextValidator(wxFILTER_NUMERIC));
 }
 
 void SpinInput::DoSetToolTipText(wxString const &tip)
@@ -263,6 +304,21 @@ void SpinInput::onTimer(wxTimerEvent &evnet) {
     sendSpinEvent();
 }
 
+void SpinInput::onTextChanged(wxCommandEvent &event)
+{
+    if (!text_updating) {
+        long value;
+        if (text_ctrl->GetValue().ToLong(&value)) {
+            wxCommandEvent e(EVT_SPINCTRL_TEXT, GetId());
+            e.SetEventObject(this);
+            e.SetInt((int)value);
+            e.SetString(text_ctrl->GetValue());
+            GetEventHandler()->ProcessEvent(e);
+        }
+    }
+    event.Skip();
+}
+
 void SpinInput::onTextLostFocus(wxEvent &event)
 {
     timer.Stop();
@@ -275,16 +331,30 @@ void SpinInput::onTextLostFocus(wxEvent &event)
     // pass to outer
     event.SetId(GetId());
     ProcessEventLocally(event);
-    e.Skip();
+    event.Skip();
 }
 
 void SpinInput::onTextEnter(wxCommandEvent &event)
 {
     long value;
     if (!text_ctrl->GetValue().ToLong(&value)) { value = val; }
-    if (value != val) {
+    if ((value < min || value > max) && m_out_of_range_handler) {
+        // A modal dialog shown by the handler takes the focus away, which commits again with the
+        // same text; skip that nested commit, this one clamps once the handler returns
+        static wxRecursionGuardFlag s_reporting_out_of_range;
+        wxRecursionGuard            guard(s_reporting_out_of_range);
+        if (guard.IsInside())
+            return;
+        m_out_of_range_handler(value);
+    }
+    int normalized = (int)value;
+    if (normalized < min) normalized = min;
+    else if (normalized > max) normalized = max;
+    bool value_changed = normalized != val;
+    if (normalized != val || text_ctrl->GetValue() != wxString::FromDouble(normalized)) {
         SetValue(value);
-        sendSpinEvent();
+        if (value_changed)
+            sendSpinEvent();
     }
     event.SetId(GetId());
     ProcessEventLocally(event);

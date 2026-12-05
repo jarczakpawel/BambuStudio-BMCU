@@ -1,3 +1,10 @@
+/**
+ * \file MsgDialog.hpp
+ * \brief Legacy message dialogs
+ *
+ * \deprecated Use AlertDialog (AlertDialog.hpp) for new message dialogs.
+ *             Keep the dialogs here only for existing call sites.
+ */
 #ifndef slic3r_MsgDialog_hpp_
 #define slic3r_MsgDialog_hpp_
 
@@ -67,6 +74,8 @@ struct MsgDialog : DPIDialog
 
 	void AddButton(wxWindowID btn_id, const wxString& label, bool set_focus = false) { add_button(btn_id, set_focus, label); };
 	void SetButtonLabel(wxWindowID btn_id, const wxString& label, bool set_focus = false);
+	// Hide the icon on the left side; call after all buttons are added
+	void HideLogo();
 
 protected:
 	enum {
@@ -131,6 +140,36 @@ public:
 	virtual ~WarningDialog() = default;
 };
 
+class MsgNoteDialog : public MsgDialog
+{
+public:
+    MsgNoteDialog(wxWindow *parent, const wxString &title, long style = wxICON_WARNING);
+    ~MsgNoteDialog() override = default;
+
+    void AddMessage(const wxString &message);
+    void AddNote(const wxString &note);
+    void Finalize();
+
+private:
+    Label *create_wrapped_label(const wxString &text, const wxFont &font, const wxColour &color);
+};
+
+// Post-processing script confirmation before slicing (3MF with post_process scripts)
+class PostProcessScriptDialog : public MsgDialog
+{
+	::wxTextCtrl* m_script_text{ nullptr };
+	Button*     m_toggle_details{ nullptr };
+	bool        m_details_expanded{ false };
+
+public:
+	PostProcessScriptDialog(wxWindow* parent, const wxString& message, const wxString& script_content);
+	PostProcessScriptDialog(PostProcessScriptDialog&&)                 = delete;
+	PostProcessScriptDialog(const PostProcessScriptDialog&)            = delete;
+	PostProcessScriptDialog& operator=(PostProcessScriptDialog&&)      = delete;
+	PostProcessScriptDialog& operator=(const PostProcessScriptDialog&) = delete;
+	~PostProcessScriptDialog() override = default;
+};
+
 #if 1
 // Generic static line, used intead of wxStaticLine
 //class StaticLine: public wxTextCtrl
@@ -149,7 +188,11 @@ public:
 //	~StaticLine() {}
 //};
 
-// Generic message dialog, used intead of wxMessageDialog
+/**
+ * \brief Generic message dialog, used instead of wxMessageDialog
+ *
+ * \deprecated Use AlertDialog (AlertDialog.hpp) for new dialogs.
+ */
 class MessageDialog : public MsgDialog
 {
 public:
@@ -161,6 +204,15 @@ public:
                   const wxString &forward_str = "",
                   const wxString &link_text   = "",
                   std::function<void(const wxString &)> link_callback = nullptr);
+    MessageDialog(wxWindow                             *parent,
+                  const wxString                       &message,
+                  const wxString                       &caption,
+                  long                                  style,
+                  const wxString                       &forward_str,
+                  const wxString                       &link_text,
+                  std::function<void(const wxString &)> link_callback,
+                  bool                                  is_marked_msg);
+
 	MessageDialog(MessageDialog&&) = delete;
 	MessageDialog(const MessageDialog&) = delete;
 	MessageDialog &operator=(MessageDialog&&) = delete;
@@ -168,7 +220,11 @@ public:
 	virtual ~MessageDialog() = default;
 };
 
-// Generic rich message dialog, used intead of wxRichMessageDialog
+/**
+ * \brief Generic rich message dialog, used instead of wxRichMessageDialog
+ *
+ * \deprecated Use AlertDialog (AlertDialog.hpp) for new dialogs.
+ */
 class RichMessageDialog : public MsgDialog
 {
 	wxCheckBox* m_checkBox{ nullptr };

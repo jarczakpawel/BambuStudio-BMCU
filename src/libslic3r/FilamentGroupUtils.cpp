@@ -73,7 +73,7 @@ namespace FilamentGroupUtils
     std::vector<int> calc_max_group_size(const std::vector<std::map<int, int>>& ams_counts, bool ignore_ext_filament) {
         // add default value to 2
         std::vector<int>group_size(2, 0);
-        for (size_t idx = 0; idx < ams_counts.size(); ++idx) {
+        for (size_t idx = 0; idx < std::min(ams_counts.size(), group_size.size()); ++idx) {
             const auto& ams_count = ams_counts[idx];
             for (auto iter = ams_count.begin(); iter != ams_count.end(); ++iter) {
                 group_size[idx] += iter->first * iter->second;
@@ -105,7 +105,7 @@ namespace FilamentGroupUtils
         // change filament type to type format in preset
         // defualt size set to 2
         std::vector<std::vector<MachineFilamentInfo>> machine_filaments(2);
-        for (size_t idx = 0; idx < filament_configs.size(); ++idx) {
+        for (size_t idx = 0; idx < std::min(filament_configs.size(), machine_filaments.size()); ++idx) {
             auto& arr = filament_configs[idx];
             for (auto& item : arr) {
                 MachineFilamentInfo temp;
@@ -124,6 +124,10 @@ namespace FilamentGroupUtils
                     tray_name = tray_ptr->get_at(0);
                 if (auto support_ptr = item.option<ConfigOptionBools>("filament_is_support"); support_ptr)
                     is_support_filament = support_ptr->get_at(0);
+                if (auto id_ptr = item.option<ConfigOptionStrings>("filament_id"); id_ptr && !id_ptr->values.empty()) {
+                    // filament_id 由 AMS tray_info_idx 写入，用于区分耗材小类。
+                    temp.filament_id = id_ptr->get_at(0);
+                }
 
                 if (color.empty() || type.empty() || tray_name.empty())
                     continue;
@@ -275,39 +279,43 @@ namespace FilamentGroupUtils
         }
         return true;
     }
-    int get_estimate_extruder_change_count(const std::vector<std::vector<unsigned int>>& layer_filaments, const MultiNozzleUtils::MultiNozzleGroupResult& extruder_nozzle_info)
+    int get_estimate_extruder_change_count(const std::vector<std::vector<unsigned int>> &layer_filaments, const MultiNozzleUtils::LayeredNozzleGroupResult &extruder_nozzle_info)
     {
         int ret = 0;
         for (size_t layer_id = 0; layer_id < layer_filaments.size(); ++layer_id) {
-            auto& filament_list = layer_filaments[layer_id];
-            int extruder_count = extruder_nozzle_info.get_used_extruders(filament_list).size();
+            int extruder_count = extruder_nozzle_info.get_used_extruders(layer_id).size();
             ret += (extruder_count - 1);
         }
         return ret;
     }
 
-    int get_estimate_nozzle_change_count(const std::vector<std::vector<unsigned int>>& layer_filaments, const MultiNozzleUtils::MultiNozzleGroupResult& extruder_nozzle_info)
+    int get_estimate_nozzle_change_count(const std::vector<std::vector<unsigned int>> &layer_filaments, const MultiNozzleUtils::LayeredNozzleGroupResult &extruder_nozzle_info)
     {
         int ret = 0;
         for (size_t layer_id = 0; layer_id < layer_filaments.size(); ++layer_id) {
             auto& filament_list = layer_filaments[layer_id];
-            auto extruder_list = extruder_nozzle_info.get_extruder_list();
+            auto  extruder_list = extruder_nozzle_info.get_used_extruders(layer_id);
             for (auto extruder_id : extruder_list) {
-                int nozzle_count = extruder_nozzle_info.get_used_nozzles(filament_list, extruder_id).size();
+                int nozzle_count = extruder_nozzle_info.get_used_nozzles_in_extruder(extruder_id, layer_id).size();
                 if (nozzle_count > 1) ret += (nozzle_count - 1);
             }
         }
         return ret;
     }
 
-    std::pair<int, int> get_estimate_extruder_filament_change_count(const std::vector<std::vector<unsigned int>> &layer_filaments, const MultiNozzleUtils::MultiNozzleGroupResult &extruder_nozzle_info)
+    std::pair<int, int> get_estimate_extruder_filament_change_count(const MultiNozzleUtils::LayeredNozzleGroupResult &extruder_nozzle_info)
     {
         std::pair<int, int> ret{0,0};
-        for (auto &filament_list : layer_filaments) {
-            auto extruder_nozzle = extruder_nozzle_info.get_used_extruders_nozzles_count(filament_list);
+        int                 layer_nums = extruder_nozzle_info.get_layer_filament_sequences().size();
+        for (int layer_id = 0; layer_id < layer_nums; layer_id++) {
+            std::vector<int> extruders = extruder_nozzle_info.get_used_extruders(layer_id);
+            ret.first = extruders.size() - 1;
 
-            ret.first += (extruder_nozzle.first - 1);
-            ret.second += std::max(0, int(filament_list.size()) - extruder_nozzle.first);
+            for (auto ext_id : extruders) {
+                int nozzles = extruder_nozzle_info.get_used_nozzles_in_extruder(ext_id, layer_id).size();
+                ret.second += nozzles;
+            }
+            ret.second  = std::max(0, ret.second - ret.first);
         }
         return ret;
     }
@@ -316,6 +324,7 @@ namespace FilamentGroupUtils
     {
         std::map<int, std::vector<int>> ret;
         for (auto& nozzle : nozzle_list) {
+            if (!nozzle.installed) continue; // empty physical slot: never a grouping target
             ret[nozzle.extruder_id].emplace_back(nozzle.group_id);
         }
 
@@ -324,40 +333,18 @@ namespace FilamentGroupUtils
         return ret;
     }
 
-
-    std::vector<FilamentUsageType> build_filament_usage_type_list(const PrintConfig& config, const std::vector<const PrintObject*>& objects)
-    {
-        std::vector<FilamentUsageType> filament_usage_types;
-        for(int idx = 0; idx< config.filament_type.size(); ++idx){
-            if(config.filament_is_support.values[idx])
-                filament_usage_types.push_back(FilamentUsageType::SupportOnly);
-            else{
-                bool is_support = false;
-                bool is_model = false;
-                for(auto obj : objects){
-                    if (!is_model) {
-                        auto obj_filaments = obj->object_extruders();
-                        is_model = std::find(obj_filaments.begin(), obj_filaments.end(), idx) != obj_filaments.end();
-                    }
-                    if(obj->config().support_filament - 1 == idx || obj->config().support_interface_filament - 1 == idx){
-                        is_support = true;
-                    }
-                }
-                if(is_model && is_support)
-                    filament_usage_types.emplace_back(FilamentUsageType::Hybrid);
-                else if(is_support)
-                    filament_usage_types.emplace_back(FilamentUsageType::SupportOnly);
-                else
-                    filament_usage_types.emplace_back(FilamentUsageType::ModelOnly);
-            }
-        }
-        return filament_usage_types;
-    }
-
     std::vector<int> update_used_filament_values(const std::vector<int>& old_values, const std::vector<int>& new_values, const std::vector<unsigned int>& used_filaments)
     {
         std::vector<int> res = old_values;
         for (size_t i = 0; i < used_filaments.size(); ++i) {
+            // A grouping result the solver could not fill carries empty or short maps, which would index
+            // past the end of either vector. Say so here, with the sizes that tell the two apart, instead
+            // of reading whatever is at that address.
+            if (used_filaments[i] >= res.size() || used_filaments[i] >= new_values.size())
+                throw Slic3r::RuntimeError("grouping result does not cover filament " + std::to_string(used_filaments[i]) +
+                                           " (old=" + std::to_string(old_values.size()) +
+                                           " new=" + std::to_string(new_values.size()) +
+                                           " used=" + std::to_string(used_filaments.size()) + ")");
             res[used_filaments[i]] = new_values[used_filaments[i]];
         }
         return res;

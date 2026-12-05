@@ -1,9 +1,10 @@
 #include "HttpServer.hpp"
-#include <boost/log/trivial.hpp>
+#include "TicketLoginGuard.hpp"
 #include "GUI_App.hpp"
 #include "slic3r/Utils/Http.hpp"
 #include "slic3r/Utils/NetworkAgent.hpp"
 #include <algorithm>
+#include "libslic3r/Log.hpp"
 
 namespace Slic3r {
 
@@ -189,7 +190,7 @@ void HttpServer::start()
     using tcp = boost::asio::ip::tcp;
     guard_    = std::make_unique<boost::asio::executor_work_guard<decltype(io_.get_executor())>>(io_.get_executor());
 
-    tcp::endpoint ep{tcp::v4(), LOCALHOST_PORT};
+    tcp::endpoint ep{boost::asio::ip::make_address("127.0.0.1"), LOCALHOST_PORT};
     boost::system::error_code ec;
     acceptor_.open(ep.protocol(), ec);
     acceptor_.set_option(tcp::acceptor::reuse_address(true), ec);
@@ -358,14 +359,19 @@ void session::handle_login()
     auto login_params = parse_login_params(req_);
 
     if (login_params) {
-        auto login_info = TicketLoginTask::perform_sync(login_params->ticket);
-        if (login_info.empty()) {
+        auto result = TicketLoginTask::perform_sync(login_params->ticket);
+        if (result.status == TicketLoginTask::Status::Duplicate) {
+            // A repeated browser callback must not apply the user or publish
+            // another login event. Preserve an already successful login.
+            do_write_302(*login_params, wxGetApp().is_user_login());
+        }
+        else if (result.status == TicketLoginTask::Status::Failed) {
             BOOST_LOG_TRIVIAL(info) << "third_party_login: login info empty, login failed";
             do_write_302(*login_params, false);
         }
         else {
             NetworkAgent *agent = wxGetApp().getAgent();
-            agent->change_user(login_info);
+            agent->change_user(result.login_info);
             if (agent->is_user_login()) {
                 wxGetApp().request_user_login(1);
                 BOOST_LOG_TRIVIAL(info) << "third_party_login: all good, login successful";
@@ -491,20 +497,29 @@ void session::handle_request()
     }
 }
 
-std::string TicketLoginTask::perform_sync(const std::string &ticket)
+TicketLoginTask::Result TicketLoginTask::perform_sync(const std::string &ticket)
 {
+    if (ticket.empty())
+        return {};
+
+    static TicketLoginGuard guard;
+    if (!guard.try_begin(ticket)) {
+        BOOST_LOG_TRIVIAL(info) << "ticket_login: duplicate ticket ignored";
+        return {Status::Duplicate, {}};
+    }
+
     auto login_info = do_request_login_info(ticket);
+    guard.finish(ticket);
     if (login_info)
-        return (*login_info);
+        return {Status::Success, std::move(*login_info)};
     else
         return {};
 }
 
-void TicketLoginTask::perform_async(const std::string &ticket, std::function<void(std::string)> cb)
+void TicketLoginTask::perform_async(const std::string &ticket, std::function<void(Result)> cb)
 {
     boost::thread([cb = std::move(cb), ticket]() {
-        auto login_info = do_request_login_info(ticket);
-        auto result     = login_info ? *login_info : std::string();
+        auto result = perform_sync(ticket);
         if (wxTheApp) {
             wxTheApp->CallAfter([cb, result = std::move(result)]() mutable { cb(std::move(result)); });
         } else {
@@ -518,40 +533,53 @@ std::optional<std::string> TicketLoginTask::do_request_login_info(const std::str
     try
     {
         NetworkAgent *agent = wxGetApp().getAgent();
-        unsigned int  http_code;
+        unsigned int  http_code = 0;
         std::string   http_body;
         if (agent->get_my_token(ticket, &http_code, &http_body) < 0) {
-            BOOST_LOG_TRIVIAL(info) << "third_party_login: get_my_token failed, http_code = " << http_code;
+            BOOST_LOG_TRIVIAL(info) << "third_party_login: get_my_token failed " << KV(log_key::http_code, http_code);
             return std::nullopt;
         }
-        else {
-            auto token_resp = nlohmann::json::parse(http_body);
-            auto token_data = token_resp.get<TokenResp>();
-            if (agent->get_my_profile(token_data.accessToken, &http_code, &http_body) < 0) {
-                BOOST_LOG_TRIVIAL(info) << "third_party_login: get_my_profile failed, http_code = " << http_code;
-                return std::nullopt;
-            }
-            else {
-                auto profile_resp = nlohmann::json::parse(http_body);
-                auto profile_data = profile_resp.get<ProfileResp>();
 
-                json j;
-                j["data"]["refresh_token"]      = token_data.refreshToken;
-                j["data"]["token"]              = token_data.accessToken;
-                j["data"]["expires_in"]         = std::to_string(token_data.expiresIn);
-                j["data"]["refresh_expires_in"] = std::to_string(token_data.refreshExpiresIn);
-                j["data"]["user"]["uid"]        = profile_data.uidStr;
-                j["data"]["user"]["name"]       = profile_data.name;
-                j["data"]["user"]["account"]    = profile_data.account;
-                j["data"]["user"]["avatar"]     = profile_data.avatar;
-                BOOST_LOG_TRIVIAL(info) << "third_party_login: login info ready";
-                return std::string(j.dump());
-            }
+        if (http_body.empty()) {
+            BOOST_LOG_TRIVIAL(info) << "third_party_login: get_my_token response empty, login failed";
+            return std::nullopt;
         }
+
+        auto token_resp = nlohmann::json::parse(http_body);
+        auto token_data = token_resp.get<TokenResp>();
+        if (agent->get_my_profile(token_data.accessToken, &http_code, &http_body) < 0) {
+            BOOST_LOG_TRIVIAL(info) << "third_party_login: get_my_profile failed " << KV(log_key::http_code, http_code);
+            return std::nullopt;
+        }
+
+        auto profile_resp = nlohmann::json::parse(http_body);
+        auto profile_data = profile_resp.get<ProfileResp>();
+
+        json j;
+        j["data"]["refresh_token"]      = token_data.refreshToken;
+        j["data"]["token"]              = token_data.accessToken;
+        j["data"]["expires_in"]         = std::to_string(token_data.expiresIn);
+        j["data"]["refresh_expires_in"] = std::to_string(token_data.refreshExpiresIn);
+        j["data"]["user"]["uid"]        = profile_data.uidStr;
+        j["data"]["user"]["name"]       = profile_data.name;
+        j["data"]["user"]["account"]    = profile_data.account;
+        j["data"]["user"]["avatar"]     = profile_data.avatar;
+        BOOST_LOG_TRIVIAL(info) << "third_party_login: login info ready";
+        return std::string(j.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
+    }
+    catch (const nlohmann::json::exception &e)
+    {
+        BOOST_LOG_TRIVIAL(error) << "third_party_login: json exception: " << e.what() << " (id=" << e.id << ")";
+        return std::nullopt;
+    }
+    catch (const std::exception &e)
+    {
+        BOOST_LOG_TRIVIAL(error) << "third_party_login: do_request_login_info exception: " << e.what();
+        return std::nullopt;
     }
     catch (...)
     {
-        BOOST_LOG_TRIVIAL(info) << "third_party_login: do_request_login_info exception";
+        BOOST_LOG_TRIVIAL(error) << "third_party_login: do_request_login_info unknown exception";
         return std::nullopt;
     }
 }

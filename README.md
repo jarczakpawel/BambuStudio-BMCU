@@ -41,7 +41,7 @@ You can use this build **normally even if you don’t have BMCU**.
 
 ## Version
 
-- **Based on latest Bambu Studio**
-- **Build date:** **13.01.2026**
+- **Based on Bambu Studio 2.9.2.62**
+- **Build date:** **05.12.2026**
 
 ---

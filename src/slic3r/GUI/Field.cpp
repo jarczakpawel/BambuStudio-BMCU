@@ -17,6 +17,7 @@
 #include <wx/tokenzr.h>
 #include <boost/algorithm/string/predicate.hpp>
 #include "OG_CustomCtrl.hpp"
+#include "ParamTooltip.hpp"
 #include "MsgDialog.hpp"
 #include "BitmapComboBox.hpp"
 
@@ -29,6 +30,9 @@
 #include "Widgets/TextCtrl.h"
 
 #include "../Utils/ColorSpaceConvert.hpp"
+#ifdef __WXGTK3__
+#include <gtk/gtk.h>
+#endif
 #ifdef __WXOSX__
 #define wxOSX true
 #else
@@ -123,43 +127,20 @@ void Field::PostInitialize()
 
 	BUILD();
 
-	// For the mode, when settings are in non-modal dialog, neither dialog nor tabpanel doesn't receive wxEVT_KEY_UP event, when some field is selected.
-	// So, like a workaround check wxEVT_KEY_UP event for the Filed and switch between tabs if Ctrl+(1-4) was pressed
-    if (getWindow()) {
-        if (m_opt.readonly) {
-            this->disable();
-        } else {
-            this->enable();
-        }
-		getWindow()->Bind(wxEVT_KEY_UP, [](wxKeyEvent& evt) {
-		    if ((evt.GetModifiers() & wxMOD_CONTROL) != 0) {
-			    int tab_id = -1;
-			    switch (evt.GetKeyCode()) {
-			    case '1': { tab_id = 0; break; }
-			    case '2': { tab_id = 1; break; }
-				case '3': { tab_id = 2; break; }
-				case '4': { tab_id = 3; break; }
-#ifdef __APPLE__
-				case 'f':
-#else /* __APPLE__ */
-				case WXK_CONTROL_F:
-#endif /* __APPLE__ */
-                case 'F': {
-                    //wxGetApp().plater()->search(false, Preset::TYPE_MODEL, nullptr, nullptr);
-                    break;
-                }
-			    default: break;
-			    }
-			    if (tab_id >= 0)
-					wxGetApp().mainframe->select_tab(tab_id);
-				if (tab_id > 0)
-					// tab panel should be focused for correct navigation between tabs
-				    wxGetApp().tab_panel()->SetFocus();
-		    }
+    if (m_opt.readonly)
+        this->disable();
+    else
+        this->enable();
+}
 
-		    evt.Skip();
-	    }, getWindow()->GetId());
-    }
+wxString Field::undo_tooltip() const
+{
+    return m_undo_tooltip ? *m_undo_tooltip : wxString();
+}
+
+wxString Field::undo_to_sys_tooltip() const
+{
+    return m_undo_to_sys_tooltip ? *m_undo_to_sys_tooltip : wxString();
 }
 
 // Values of width to alignments of fields
@@ -198,25 +179,27 @@ void Field::on_back_to_sys_value()
 
 void Field::toggle(bool en) { en && !m_opt.readonly ? enable() : disable(); }
 
+void Field::set_warning(const wxString &tooltip)
+{
+    if (m_warning == tooltip)
+        return;
+    const bool style_changed = m_warning.IsEmpty() != tooltip.IsEmpty();
+    m_warning = tooltip;
+    if (style_changed)
+        apply_warning_style(!m_warning.IsEmpty());
+    // The icon is painted by the control that hosts the field window
+    if (wxWindow *win = getWindow(); win && win->GetParent())
+        win->GetParent()->Refresh();
+}
+
 wxString Field::get_tooltip_text(const wxString &default_string)
 {
-	wxString tooltip_text("");
-#ifdef NDEBUG
-	wxString tooltip = _(m_opt.tooltip);
-    edit_tooltip(tooltip);
-
-    std::string opt_id = m_opt_id;
-    auto hash_pos = opt_id.find("#");
-    if (hash_pos != std::string::npos) {
-        opt_id.replace(hash_pos, 1,"[");
-        opt_id += "]";
-    }
-
-	if (tooltip.length() > 0)
-        tooltip_text = tooltip + "\n" +
-        _(L("parameter name")) + "\t: " + opt_id;
- #endif
-	return tooltip_text;
+    // Deliberately empty: by product decision the edit controls carry no native tooltip. The rich
+    // ParamTooltip card shown on the option label is the single source for the parameter
+    // description (and, in developer mode, the opt_key pill), so a second tip on the control would
+    // duplicate it. All the SetToolTip(get_tooltip_text(...)) call sites are kept so the control
+    // tip can be reinstated by returning text here if that decision changes.
+    return wxString();
 }
 
 bool Field::is_matched(const std::string& string, const std::string& pattern)
@@ -518,6 +501,54 @@ void release_window_pools()
     spools2.clear();
 }
 
+#ifdef __WXGTK3__
+// GtkTextLayout caches the display of one text line and clears that cache only when
+// the line is deleted while the layout is attached to the line's buffer. wxGTK's
+// Freeze() swaps a multiline control's buffer for a temporary one, so a SetValue()
+// while frozen (Tab pages freeze around rebuilds) can free the cached line without
+// telling the layout. The next cursor redraw then reads the freed line. Disabling
+// the main window for a modal ProgressDialog does such a redraw, which crashed
+// MakerWorld "Download and open" in _gtk_text_btree_find_line_top whenever the
+// process Others page, with the multiline post_process field, was selected.
+//
+// Asking GTK for the location of a valid iterator makes the layout rebuild its cache
+// for that line. It replaces a stale entry by comparing pointers only, without
+// dereferencing the freed line. Do this whenever the view changes buffers.
+class MultilineTextCtrl : public wxTextCtrl
+{
+public:
+    using wxTextCtrl::wxTextCtrl;
+
+protected:
+    void DoFreeze() override
+    {
+        wxTextCtrl::DoFreeze();
+        drop_stale_line_display();
+    }
+
+    void DoThaw() override
+    {
+        wxTextCtrl::DoThaw();
+        drop_stale_line_display();
+    }
+
+private:
+    void drop_stale_line_display()
+    {
+        GtkWidget *widget = GetConnectWidget();
+        if (widget == nullptr || !GTK_IS_TEXT_VIEW(widget))
+            return;
+        GtkTextView *view = GTK_TEXT_VIEW(widget);
+        GtkTextIter  start;
+        gtk_text_buffer_get_start_iter(gtk_text_view_get_buffer(view), &start);
+        GdkRectangle location;
+        gtk_text_view_get_iter_location(view, &start, &location);
+    }
+};
+#else
+using MultilineTextCtrl = wxTextCtrl;
+#endif
+
 template<typename T>
 struct Builder
 {
@@ -662,7 +693,7 @@ void TextCtrl::BUILD() {
 
 	// BBS: new param ui style
     // const long style = m_opt.multiline ? wxTE_MULTILINE : wxTE_PROCESS_ENTER/*0*/;
-    static Builder<wxTextCtrl> builder1;
+    static Builder<MultilineTextCtrl> builder1;
     static Builder<::TextInput> builder2;
     auto temp = m_opt.multiline
         ? (wxWindow*)builder1.build(m_parent, wxID_ANY, "", wxDefaultPosition, size, wxTE_MULTILINE)
@@ -764,6 +795,7 @@ bool TextCtrl::value_was_changed()
     case coString:
     case coStrings:
     case coFloatOrPercent:
+    case coFloatsOrPercents:
         return boost::any_cast<std::string>(m_value) != boost::any_cast<std::string>(val);
     default:
         return true;
@@ -1080,22 +1112,35 @@ void SpinCtrl::BUILD() {
             // temp->GetText()->SetInsertionPointEnd();
 #endif
 #else
-            // update value for the control only if it was changed in respect to the Min/max values
-            if (tmp_value != (int)value) {
+            // update value for the control only if it was changed in respect to the Min/max values;
+            // an out-of-range listener needs the typed text, so it is clamped on commit instead
+            if (tmp_value != (int)value && !m_on_out_of_range) {
                 temp->SetValue(tmp_value);
-                // But after SetValue() cursor ison the first position
-                // so put it to the end of string
-                // int pos = std::to_string(tmp_value).length();
-                // temp->SetSelection(pos, pos);
+                temp->GetTextCtrl()->SetInsertionPointEnd();
             }
 #endif
         }
 	}), temp->GetTextCtrl()->GetId());
 
 	temp->SetToolTip(get_tooltip_text(text_value));
+    // Out-of-range values are reported from one of two places, never both:
+    //  - SpinInput::onTextEnter, for anything outside the spin box range;
+    //  - propagate_value() on macOS, for values below the minimum, because there the spin box
+    //    range starts at 0 (see min_val above) and so lets them through.
+    // Keep the two in step when changing either.
+    temp->SetOutOfRangeHandler([this](long entered) {
+        if (m_on_out_of_range)
+            m_on_out_of_range(m_opt_id, entered);
+    });
 
 	// recast as a wxWindow to fit the calling convention
 	window = dynamic_cast<wxWindow*>(temp);
+}
+
+void SpinCtrl::apply_warning_style(bool warning)
+{
+    if (auto *spin = dynamic_cast<SpinInput *>(window))
+        spin->SetWarning(warning);
 }
 
 void SpinCtrl::propagate_value()
@@ -1109,9 +1154,13 @@ void SpinCtrl::propagate_value()
             on_kill_focus();
 	} else {
 #ifdef __WXOSX__
-        // check input value for minimum
-        if (m_opt.min > 0.0 && tmp_value < m_opt.min) {
-            SpinInput* spin = static_cast<SpinInput*>(window);
+        // check input value for minimum; the spin box itself allows 0 here and tmp_value is already
+        // clamped, so the committed spin value is the one the user typed. This is the macOS half of
+        // the out-of-range reporting, see the note at SetOutOfRangeHandler in BUILD()
+        SpinInput* spin = static_cast<SpinInput*>(window);
+        if (m_opt.min > 0.0 && (tmp_value < m_opt.min || spin->GetValue() < m_opt.min)) {
+            if (m_on_out_of_range && spin->GetValue() < m_opt.min)
+                m_on_out_of_range(m_opt_id, spin->GetValue());
             spin->SetValue((int)std::clamp<double>(m_opt.min, INT_MIN, INT_MAX));
             // spin->GetText()->SetInsertionPointEnd(); // BBS
         }
@@ -1262,6 +1311,9 @@ void Choice::BUILD()
                 } else {
                     temp->Append(_(el));
                 }
+                // Per-value tip shown when hovering this dropdown item
+                const wxString item_tip = ParamTooltip::ItemTooltip(m_opt_id, m_opt.enum_values[i]);
+                if (!item_tip.IsEmpty()) temp->SetItemTooltip(i, item_tip);
                 ++i;
             }
 		}
@@ -1472,9 +1524,17 @@ void Choice::set_value(const boost::any& value, bool change_event)
         if (m_opt_id.compare("host_type") == 0 && val != 0 &&
 			m_opt.enum_values.size() > field->GetCount()) // for case, when PrusaLink isn't used as a HostType
 			val--;
-        if (m_opt_id == "top_surface_pattern" || m_opt_id == "bottom_surface_pattern" || m_opt_id == "internal_solid_infill_pattern" || m_opt_id == "sparse_infill_pattern" ||
-            m_opt_id == "support_style" || m_opt_id == "curr_bed_type" || m_opt_id == "locked_skin_infill_pattern" || m_opt_id == "locked_skeleton_infill_pattern")
+        if (m_opt_id == "top_surface_pattern" || m_opt_id == "bottom_surface_pattern" || m_opt_id == "internal_solid_infill_pattern" || m_opt_id == "sub_top_surface_pattern" || m_opt_id == "sparse_infill_pattern" ||
+            m_opt_id == "support_style" || m_opt_id == "curr_bed_type" || m_opt_id == "locked_skin_infill_pattern" || m_opt_id == "locked_skeleton_infill_pattern" ||
+            m_opt_id == "ironing_pattern" || m_opt_id == "conformal_stagger")
 		{
+            // Dropdown shows Off/Alternate only. Map leftover stagger modes onto those two.
+            if (m_opt_id == "conformal_stagger") {
+                if (val == int(ConformalStagger::HalfStep))
+                    val = int(ConformalStagger::Alternate);
+                else if (val == int(ConformalStagger::Orthogonal))
+                    val = int(ConformalStagger::None);
+            }
 			std::string key;
 			const t_config_enum_values& map_names = *m_opt.enum_keys_map;
 			for (auto it : map_names)
@@ -1560,8 +1620,8 @@ boost::any& Choice::get_value()
 	{
         if (m_opt.nullable && field->GetSelection() == -1)
             m_value = ConfigOptionEnumsGenericNullable::nil_value();
-        else if (m_opt_id == "top_surface_pattern" || m_opt_id == "bottom_surface_pattern" || m_opt_id == "internal_solid_infill_pattern" || m_opt_id == "sparse_infill_pattern" || m_opt_id == "support_style" || m_opt_id == "curr_bed_type" || m_opt_id == "locked_skin_infill_pattern" ||
-                 m_opt_id == "locked_skeleton_infill_pattern") {
+        else if (m_opt_id == "top_surface_pattern" || m_opt_id == "bottom_surface_pattern" || m_opt_id == "internal_solid_infill_pattern" || m_opt_id == "sub_top_surface_pattern" || m_opt_id == "sparse_infill_pattern" || m_opt_id == "support_style" || m_opt_id == "curr_bed_type" || m_opt_id == "locked_skin_infill_pattern" ||
+                 m_opt_id == "locked_skeleton_infill_pattern" || m_opt_id == "ironing_pattern" || m_opt_id == "conformal_stagger") {
 			const std::string& key = m_opt.enum_values[field->GetSelection()];
 			m_value = int(m_opt.enum_keys_map->at(key));
 		}
@@ -1717,7 +1777,7 @@ void ColourPicker::BUILD()
     // create the clear button
     m_clear_button = new wxButton(panel, wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize(25, picker_size.GetHeight()), wxBORDER_NONE);
     update_clear_button_icon();
-    
+
     bool has_color = clr.IsOk() && clr != wxTransparentColour;
     m_clear_button->Show(has_color);
 
@@ -1846,7 +1906,7 @@ void ColourPicker::msw_rescale()
         // recalculate the size of the color picker and clear button
         wxSize picker_size = size;
         picker_size.SetWidth(size.GetWidth() - 30);
-    
+
         if (parent_is_custom_ctrl) {
             m_color_picker->SetSize(picker_size);
             m_clear_button->SetSize(wxSize(25, picker_size.GetHeight()));
@@ -1859,7 +1919,7 @@ void ColourPicker::msw_rescale()
         if (sizer) { sizer->Layout(); }
         window->Refresh();
     }
-    
+
 
     if (m_color_picker->GetColour() == wxTransparentColour)
         set_undef_value(m_color_picker);
@@ -2201,7 +2261,7 @@ t_field MultiVariantTextCtrl::create_text_ctrl(int opt_index, wxWindow *parent)
     auto text_ctrl = TextCtrl::Create<TextCtrl>(parent_to_use, opt_copy, opt_id_with_index);
     text_ctrl->m_opt_idx = opt_index;
 
-    text_ctrl->m_on_change = [this, opt_id_with_index](const t_config_option_key& key, 
+    text_ctrl->m_on_change = [this, opt_id_with_index](const t_config_option_key& key,
                                                          const boost::any& value) {
         if (m_on_change && !m_disable_change_event) {
             m_on_change(opt_id_with_index, value);
@@ -2312,7 +2372,7 @@ void MultiVariantTextCtrl::refresh_text_ctrls_layout(wxWindow *parent)
         if (new_layout.size() != 1 && label_text) {
             auto text_input = dynamic_cast<::TextInput*>(text_ctrl->getWindow());
             if (text_input) {
-                text_input->SetSize(wxSize(def_width_wider() * m_em_unit + 20, wxDefaultCoord));
+                text_input->SetSize(wxSize(def_width_wider() * m_em_unit, wxDefaultCoord));
                 text_input->SetPrefix(label_text);
             }
         }
@@ -2322,7 +2382,7 @@ void MultiVariantTextCtrl::refresh_text_ctrls_layout(wxWindow *parent)
         m_text_ctrls.push_back(VariantTextCtrl(
             std::move(text_ctrl), index, label_text));
     }
-    
+
     parent_to_use->Layout();
     set_value(boost::any(), false);
 

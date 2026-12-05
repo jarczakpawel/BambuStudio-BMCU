@@ -29,6 +29,7 @@
 #include "BindDialog.hpp"
 
 #include "DeviceCore/DevManager.h"
+#include "libslic3r/Log.hpp"
 
 namespace Slic3r { namespace GUI {
 
@@ -46,6 +47,7 @@ wxDEFINE_EVENT(EVT_CLEAR_IPADDRESS, wxCommandEvent);
 #define INITIAL_NUMBER_OF_MACHINES 0
 #define LIST_REFRESH_INTERVAL 200
 #define MACHINE_LIST_REFRESH_INTERVAL 2000
+#define DEV_NAME_MAX_LENGTH 31
 
 #define WRAP_GAP FromDIP(2)
 
@@ -963,9 +965,9 @@ void EditDevNameDialog::on_edit_name(wxCommandEvent &e)
         m_valid_type = NoValid;
     }
 
-    if (m_valid_type == Valid && new_dev_name.length() > 32)
+    if (m_valid_type == Valid && new_dev_name.length() > DEV_NAME_MAX_LENGTH)
     {
-        info_line    = _L("The name is not allowed to exceeds 32 characters.");
+        info_line    = _L("The name exceeds the maximum length:") + " " + wxString::Format("%d", DEV_NAME_MAX_LENGTH);
         m_valid_type = NoValid;
     }
 
@@ -1074,7 +1076,8 @@ PinCodePanel::PinCodePanel(wxWindow* parent, int type, wxWindowID winid /*= wxID
              wxGetApp().popup_ping_bind_dialog();
          }
          else{
-             auto m_confirm_login_dlg = new SecondaryCheckDialog(nullptr, wxID_ANY, _L("Bind with Pin Code"), SecondaryCheckDialog::ButtonStyle::ONLY_CONFIRM, wxDefaultPosition);
+            auto m_confirm_login_dlg = new SecondaryCheckDialog(wxGetApp().mainframe, wxID_ANY, _L("Bind with Pin Code"), SecondaryCheckDialog::ButtonStyle::ONLY_CONFIRM,
+                                                                wxDefaultPosition);
              m_confirm_login_dlg->SetSize(wxSize(FromDIP(270), FromDIP(158)));
              m_confirm_login_dlg->update_text(_L("Please log in before binding your device with a PIN code.\nAlternatively, you can use LAN mode to bind your device. Learn about LAN mode."));
              m_confirm_login_dlg->update_btn_label(_L("Go to Login"), _L(""));

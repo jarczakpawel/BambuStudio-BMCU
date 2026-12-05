@@ -7,6 +7,34 @@
 
 #include <wx/dcclient.h>
 #include <wx/settings.h>
+#include "libslic3r/Log.hpp"
+
+#ifdef __WXGTK__
+#include <pango/pangocairo.h>
+#include <pango/pangofc-fontmap.h>
+#endif
+
+namespace {
+
+#ifdef __WXGTK__
+/**
+ * \brief Make Pango see every font added by wxFont::AddPrivateFont()
+ *
+ * Only the first AddPrivateFont() call refreshes Pango. Fonts added later have no Pango family,
+ * and a glyph fallback to one of them crashes inside Pango. Call once after the last font is added.
+ */
+void refresh_pango_font_families()
+{
+    PangoFontMap* font_map = pango_cairo_font_map_get_default();
+    if (!PANGO_IS_FC_FONT_MAP(font_map)) {
+        BOOST_LOG_TRIVIAL(warning) << "default font map is not fontconfig based, skip private font refresh";
+        return;
+    }
+    pango_fc_font_map_config_changed(PANGO_FC_FONT_MAP(font_map));
+}
+#endif
+
+} // namespace
 
 wxFont Label::sysFont(int size, bool bold, std::string lang_code)
 {
@@ -71,6 +99,19 @@ void Label::initSysFont(std::string lang_code, bool load_font_resource)
         font_path = wxString::FromUTF8(resource_path+"/fonts/HarmonyOS_Sans_SC_Regular.ttf");
         result = wxFont::AddPrivateFont(font_path);
         BOOST_LOG_TRIVIAL(info) << boost::format("add font of HarmonyOS_Sans_SC_Regular returns %1%")%result;
+        font_path = wxString::FromUTF8(resource_path + "/fonts/SourceHanSansJP-Normal.otf");
+        result    = wxFont::AddPrivateFont(font_path);
+        BOOST_LOG_TRIVIAL(info) << boost::format("add font of SourceHanSansJP-Normal returns %1%")%result;
+        font_path = wxString::FromUTF8(resource_path + "/fonts/SourceHanSansJP-Bold.otf");
+        result    = wxFont::AddPrivateFont(font_path);
+        BOOST_LOG_TRIVIAL(info) << boost::format("add font of SourceHanSansJP-Bold returns %1%")%result;
+        font_path = wxString::FromUTF8(resource_path + "/fonts/NanumGothic-Regular.ttf");
+        result    = wxFont::AddPrivateFont(font_path);
+        BOOST_LOG_TRIVIAL(info) << boost::format("add font of NanumGothic-Regular returns %1%")%result;
+        font_path = wxString::FromUTF8(resource_path + "/fonts/NanumGothic-Bold.ttf");
+        result    = wxFont::AddPrivateFont(font_path);
+        BOOST_LOG_TRIVIAL(info) << boost::format("add font of NanumGothic-Bold returns %1%")%result;
+        refresh_pango_font_families();
     }
 #endif
     Head_48 = Label::sysFont(48, true, lang_code);
@@ -266,7 +307,7 @@ Label::Label(wxWindow *parent, wxFont const &font, wxString const &text, long st
     SetBackgroundColour(StaticBox::GetParentBackgroundColor(parent));
     SetForegroundColour("#262E30");
     if (style & LB_PROPAGATE_MOUSE_EVENT) {
-        for (auto evt : { wxEVT_LEFT_UP, wxEVT_LEFT_DOWN })
+        for (auto evt : { wxEVT_LEFT_UP, wxEVT_LEFT_DOWN, wxEVT_LEFT_DCLICK })
             Bind(evt, [this] (auto & e) { GetParent()->GetEventHandler()->ProcessEventLocally(e); });
     };
     if (style & LB_AUTO_WRAP) {
@@ -319,7 +360,39 @@ void Label::SetWindowStyleFlag(long style)
     Refresh();
 }
 
+wxSize Label::DoGetBestClientSize() const
+{
+    wxSize size = wxStaticText::DoGetBestClientSize();
+#ifdef WIN32
+    // GetTextExtentPoint32 can underestimate the width needed by the native
+    // STATIC control to render text. Add a small margin to prevent clipping.
+    if (size.x > 0) size.x += FromDIP(4);
+#endif
+    return size;
+}
+
 void Label::Wrap(int width)
+{
+    // Measuring text needs a valid HDC; a not-yet-realized window has none and
+    // the base extent path derefs a null font. LB_AUTO_WRAP re-wraps on EVT_SIZE.
+    if (!GetHandle()) return;
+
+    DoWrap(width);
+    if (width <= 0) return; // no room to give back; the base class breaks per character here
+
+    // The wrapper breaks lines on the raw text extent, but the width a sizer reserves for the label
+    // is its best size: that extent plus whatever the native control pads around the text (the
+    // margin added above on MSW, the NSTextFieldCell insets on macOS). A line that measured just
+    // inside `width` is therefore laid out just outside it, and macOS drops the overflow rather than
+    // re-wrapping it (see the header for why). Re-wrapping by the measured overflow makes the label
+    // fit the width it was asked for, whatever that padding turns out to be. This converges in one
+    // pass: the narrower break can only reduce the best width, never grow it back past `width`.
+    InvalidateBestSize();
+    const int overflow = GetBestSize().GetWidth() - width;
+    if (overflow > 0) DoWrap(width - overflow);
+}
+
+void Label::DoWrap(int width)
 {
     wxLabelWrapper2 wrapper;
     wrapper.Wrap(this, m_text, width);

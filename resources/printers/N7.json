@@ -46,6 +46,7 @@
 			"support_lidar_calibration": false,
 			"support_nozzle_offset_calibration": false,
 			"support_high_tempbed_calibration": true,
+			"support_high_tempbed_calibration_unload_tips": true,
 			"support_clump_position_calibration": true,
 			"support_ai_monitoring": true,
 			"support_first_layer_inspect": false,
@@ -55,6 +56,7 @@
 			"support_extrusion_cali": false,
 			"support_user_preset": false,
 			"support_ams_ext_mix_print": true,
+			"support_ams_filament_change_abort": true,
 			"support_user_first_setup_tpu_check": true,
 			"support_user_first_setup_tpu_check_url": "https://e.bambulab.com/t?c=blx2TDu3uoRdfyIx"
 		},
@@ -74,6 +76,7 @@
 			"AIR_DUCT_HEATING_INTERNAL_FILT_PARAM": ["PETG/ABS/ASA/PC/PA"]
 		},
 		"model_id": "N7",
+		"sn_prefix": "22E",
 		"subseries": ["N7-V2"],
 		"auto_pa_cali_thumbnail_image": "fd_calibration_auto_n7",
 		"support_wrapping_detection": true,
@@ -89,6 +92,7 @@
 		"has_cali_line": true,
 		"printer_is_enclosed": true,
 		"enable_set_nozzle_info": false,
-		"support_safety_options": true
+		"support_safety_options": true,
+		"filament_load_image":["filament_load_p_series_ext0"]
 	}
 }

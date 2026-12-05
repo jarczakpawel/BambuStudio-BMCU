@@ -4,7 +4,10 @@
 #include "Widgets/Label.hpp"
 #include "BBLUtil.hpp"
 
+#include "DeviceCore/DevConfig.h"
 #include "DeviceCore/DevManager.h"
+#include "DeviceCore/DevNozzleRack.h"
+#include "libslic3r/Log.hpp"
 
 namespace Slic3r { namespace GUI {
 
@@ -117,6 +120,8 @@ void CalibrationCaliPage::set_cali_img()
                     } else {
                         image_name += "_left";
                     }
+                } else if (image_name.empty()) {
+                    image_name = "fd_calibration_auto";
                 }
                 m_picture_panel->set_bmp(ScalableBitmap(this, image_name, 400));
             }
@@ -161,23 +166,19 @@ void CalibrationCaliPage::clear_last_job_status()
 
 void CalibrationCaliPage::update(MachineObject* obj)
 {
+    const bool device_changed = curr_obj != obj;
     curr_obj = obj;
     if (this->IsShown()) {
         if (obj) {
             if (obj->print_status != "RUNNING") {
-                BOOST_LOG_TRIVIAL(info) << "on_show_cali_page - machine object status:"
-                                        << " dev_id = " << BBLCrossTalk::Crosstalk_DevId(obj->get_dev_id())
-                                        << ", print_type = " << obj->printer_type
-                                        << ", printer_status = " << obj->print_status
-                                        << ", is_connected = " << obj->is_connected()
-                                        << ", m_is_between_start_and_running = " << m_is_between_start_and_running
-                                        << ", cali_finished = " << obj->GetCalib()->GetStashCalibFinished()
-                                        << ", cali_version = " << obj->GetCalib()->GetCalibVersion()
-                                        << ", cache_flow_ratio = " << obj->GetCalib()->GetStashFlowRatio()
-                                        << ", sub_task_name = " << obj->subtask_name
-                                        << ", gcode_file_name = " << obj->m_gcode_file
-                                        << ", get_pa_calib_result" << obj->GetCalib()->IsPAResultReady()
-                                        << ", get_flow_calib_result" << obj->GetCalib()->IsFlowRateReady();
+                BOOST_LOG_TRIVIAL(info) << "on_show_cali_page - machine object status: " << KV(log_key::dev_id, obj->get_dev_id()) << "print_type = "
+                                        << obj->printer_type << ", printer_status = " << obj->print_status << ", is_connected = "
+                                        << obj->is_connected() << ", m_is_between_start_and_running = " << m_is_between_start_and_running
+                                        << ", cali_finished = " << obj->GetCalib()->GetStashCalibFinished() << ", cali_version = "
+                                        << obj->GetCalib()->GetCalibVersion() << ", cache_flow_ratio = " << obj->GetCalib()->GetStashFlowRatio()
+                                        << ", sub_task_name = " << obj->subtask_name << ", gcode_file_name = " << obj->m_gcode_file
+                                        << ", get_pa_calib_result" << obj->GetCalib()->IsPAResultReady() << ", get_flow_calib_result"
+                                        << obj->GetCalib()->IsFlowRateReady();
             }
         }
         else {
@@ -189,14 +190,16 @@ void CalibrationCaliPage::update(MachineObject* obj)
     // enable calibration when finished
     bool enable_cali = false;
     if (obj) {
-        if (obj->GetExtderSystem()->GetCurrentExtderId() != m_cur_extruder_id) {
+        if (device_changed || obj->GetExtderSystem()->GetCurrentExtderId() != m_cur_extruder_id) {
             m_cur_extruder_id = obj->GetExtderSystem()->GetCurrentExtderId();
             set_cali_img();
         }
 
         StatusPanel* status_panel = Slic3r::GUI::wxGetApp().mainframe->m_monitor->get_status_panel();
-        status_panel->obj = obj;
-        status_panel->update_error_message();
+        if (status_panel) {
+            status_panel->sync_current_dev(obj);
+            status_panel->update_error_message();
+        }
 
         if (obj->print_status == "RUNNING")
             m_is_between_start_and_running = false;
@@ -215,8 +218,12 @@ void CalibrationCaliPage::update(MachineObject* obj)
                                 enable_cali = true;
                             }
                             else {
+                                /* Rack slots and mixed-diameter calibration can span several diameters, so ask for every diameter (-1); the single recorded diameter would drop the others' results. */
+                                auto rack = obj->GetNozzleRack();
+                                const bool has_rack = rack && rack->IsSupported() && rack->IsDirectConnectedRack();
+                                const bool multi_diameter = obj->GetConfig() && obj->GetConfig()->SupportMultiDiameterCalibration();
                                 // use selected diameter, add a counter to timeout, add a warning tips when get result failed
-                                CalibUtils::emit_get_PA_calib_results(get_selected_calibration_nozzle_dia(obj));
+                                CalibUtils::emit_get_PA_calib_results((has_rack || multi_diameter) ? -1.0f : get_selected_calibration_nozzle_dia(obj));
                                 BOOST_LOG_TRIVIAL(trace) << "CalibUtils::emit_get_PA_calib_results, auto count = " << get_result_count++;
                                 enable_cali = false;
                             }
@@ -340,14 +347,14 @@ void CalibrationCaliPage::update_subtask(MachineObject* obj)
             m_printing_panel->update_progress_percent(NA_STR, wxEmptyString);
             m_printing_panel->update_left_time(NA_STR);
             m_printing_panel->update_layers_num(true, wxString::Format(_L("Layer: %s"), NA_STR));
-            m_printing_panel->update_subtask_name(wxString::Format("%s", GUI::from_u8(obj->subtask_name)));
+            m_printing_panel->update_title(wxString::Format("%s", GUI::from_u8(obj->subtask_name)));
 
 
             if (obj->get_modeltask() && obj->get_modeltask()->design_id > 0) {
-                m_printing_panel->show_profile_info(true, wxString::FromUTF8(obj->get_modeltask()->profile_name));
+                m_printing_panel->show_subtitle(true, wxString::FromUTF8(obj->get_modeltask()->profile_name));
             }
             else {
-                m_printing_panel->show_profile_info(false);
+                m_printing_panel->show_subtitle(false);
             }
 
             if (obj->slice_info)
@@ -387,7 +394,7 @@ void CalibrationCaliPage::update_subtask(MachineObject* obj)
             }
             // update printing stage
 
-            m_printing_panel->update_left_time(obj->mc_left_time);
+            m_printing_panel->update_left_time(obj->mc_left_time, obj->is_printing_finished());
             if (obj->subtask_) {
                 m_printing_panel->update_stage_value(obj->get_curr_stage(), obj->subtask_->task_progress);
                 m_printing_panel->update_progress_percent(wxString::Format("%d", obj->subtask_->task_progress), "%");
@@ -401,13 +408,13 @@ void CalibrationCaliPage::update_subtask(MachineObject* obj)
             }
         }
 
-        m_printing_panel->update_subtask_name(wxString::Format("%s", GUI::from_u8(obj->subtask_name)));
+        m_printing_panel->update_title(wxString::Format("%s", GUI::from_u8(obj->subtask_name)));
 
         if (obj->get_modeltask() && obj->get_modeltask()->design_id > 0) {
-            m_printing_panel->show_profile_info(wxString::FromUTF8(obj->get_modeltask()->profile_name));
+            m_printing_panel->show_subtitle(true, wxString::FromUTF8(obj->get_modeltask()->profile_name));
         }
         else {
-            m_printing_panel->show_profile_info(false);
+            m_printing_panel->show_subtitle(false);
         }
 
     }
@@ -436,8 +443,8 @@ void CalibrationCaliPage::reset_printing_values()
     m_printing_panel->enable_pause_resume_button(false, "pause_disable");
     m_printing_panel->enable_abort_button(false);
     m_printing_panel->reset_printing_value();
-    m_printing_panel->update_subtask_name(NA_STR);
-    m_printing_panel->show_profile_info(false);
+    m_printing_panel->update_title(NA_STR);
+    m_printing_panel->show_subtitle(false);
     m_printing_panel->update_stage_value(wxEmptyString, 0);
     m_printing_panel->update_progress_percent(NA_STR, wxEmptyString);
     m_printing_panel->get_market_scoring_button()->Hide();

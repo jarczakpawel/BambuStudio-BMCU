@@ -9,11 +9,28 @@
 */
 
 #pragma once
+#include <cassert>
+#include <atomic>
 #include <string>
 #include <nlohmann/json.hpp>
+#include "libslic3r/Log.hpp"
 
 // Reserved for future usage
 #define DEV_RESERVED_FOR_FUTURE(...) /* stripped */
+
+// Gates every print queue entry: the "Add to queue" button in the send-print dialog
+// and the "Print queue" tab on the device page. Set to 1 at build time to bring them back.
+#ifndef STUDIO_ENABLE_PRINT_QUENE
+#define STUDIO_ENABLE_PRINT_QUENE 0
+#endif
+
+#define DEV_ASSERT_ONCE(level, message_expr) do { \
+    static std::atomic_bool dev_assert_once_fired{ false }; \
+    if (!dev_assert_once_fired.exchange(true)) { \
+        BOOST_LOG_TRIVIAL(level) << message_expr; \
+        assert(false); \
+    } \
+} while (false)
 
 // Previous definitions
 namespace Slic3r
@@ -46,9 +63,86 @@ enum AmsStatusMain
     AMS_STATUS_MAIN_ASSIST = 0x03,
     AMS_STATUS_MAIN_CALIBRATION = 0x04,
     AMS_STATUS_MAIN_COLD_PULL = 0x07,
+    AMS_STATUS_MAIN_SWITCH_HOTEND = 0x08,
     AMS_STATUS_MAIN_SELF_CHECK = 0x10,
     AMS_STATUS_MAIN_DEBUG = 0x20,
     AMS_STATUS_MAIN_UNKNOWN = 0xFF,
+};
+
+// ams.stat bits[0:3]: current AMS task running status
+enum DevAmsTaskRunStatus
+{
+    AMS_TASK_RUN_NORMAL = 0,
+    AMS_TASK_RUN_ABNORMAL = 1,
+};
+
+enum DevAmsType : int
+{
+    EXT_SPOOL = 0,      // EXT
+    AMS = 1,            // AMS1
+    AMS_LITE = 2,       // AMS-Lite
+    N3F = 3,            // N3F, AMS 2PRO
+    N3S = 4,            // N3S, AMS HT
+    AMS_LITE_MIXED = 5, // AMS-Lite for N9
+    ZMULTI_A = 6,
+    ZMULTI_B = 7,
+};
+
+// What a filament source of a given type can do without the user touching the machine.
+class devAmsTypeUtil
+{
+public:
+    devAmsTypeUtil() = delete;
+    ~devAmsTypeUtil() = delete;
+
+public:
+    // A source without a feeder motor of its own only reaches the hotend by hand.
+    static bool CanAutoFeed(DevAmsType type)
+    {
+        return type != DevAmsType::EXT_SPOOL && type != DevAmsType::ZMULTI_B;
+    }
+
+    // Only a sub AMS pulls its own filament back out; ext spool and rack AMS cannot.
+    static bool CanAutoRetract(DevAmsType type)
+    {
+        return type != DevAmsType::EXT_SPOOL && !IsRackAms(type);
+    }
+
+    static bool IsRackAms(DevAmsType type)
+    {
+        return type == DevAmsType::ZMULTI_A || type == DevAmsType::ZMULTI_B;
+    }
+};
+
+enum DevFilaColorType : int
+{
+    CTYPE_GRADIANT = 0,
+    CTYPE_MULTI = 1,
+    CTYPE_SINGLE = 2,
+};
+
+enum DevFilamentStep : int
+{
+    STEP_IDLE = 0x00,
+    STEP_PAUSE = 0x01,
+    STEP_HEAT_NOZZLE = 0x02,
+    STEP_CUT_FILAMENT = 0x03,
+    STEP_PULL_CURR_FILAMENT = 0x04,
+    STEP_PUSH_NEW_FILAMENT = 0x05,
+    STEP_GRAB_NEW_FILAMENT = 0x06,
+    STEP_PURGE_OLD_FILAMENT = 0x07,
+    STEP_CHECK_POSITION = 0x08, // STEP_CONFIRM_EXTRUDED
+    STEP_SWITCH_EXTRUDER = 0x09,
+    STEP_SWITCH_HOTEND = 0x0A,
+    STEP_AMS_FILA_COOLING = 0x0B,
+    STEP_PUSH_SWITCHER_FILA = 0x0C,
+    STEP_PULL_SWITCHER_FILA = 0x0D,
+    STEP_SWITCHER_SWITCH = 0x0E,
+    STEP_BATCH_PULL_FILA = 0x0F,
+    STEP_NESTING_PRINT_TOOL = 0x10,
+    STEP_PURGE_FILAMENT = 0x11,
+    STEP_PURGE_REMAIN_FILAMENT = 0x12,
+    STEP_COUNT
 };
 
 // Slots and Tray
@@ -57,6 +151,9 @@ enum AmsStatusMain
 
 #define VIRTUAL_AMS_MAIN_ID_STR   "255"
 #define VIRTUAL_AMS_DEPUTY_ID_STR "254"
+
+// Tray index offsets for different AMS types
+#define AMS_LITE_MIXED_TRAY_INDEX_OFFSET 24 // Offset for AMS_LITE_MIXED tray index (24)
 
 #define INVALID_AMS_TEMPERATURE std::numeric_limits<float>::min()
 
@@ -71,6 +168,9 @@ enum AmsStatusMain
 #define LOGIC_L_EXTRUDER_ID       0
 #define LOGIC_R_EXTRUDER_ID       1
 
+// <ams_id, slot_id>
+using DevAmsSlotId = std::pair<int, int>;
+
 /* Nozzle*/
 enum NozzleFlowType : int
 {
@@ -78,6 +178,8 @@ enum NozzleFlowType : int
     S_FLOW,
     H_FLOW,
     U_FLOW, // TPU 1.75 High Flow
+    T_FLOW, // TPU 2.85
+    E_FLOW, // E3D High Flow
 };
 /* 0.2mm  0.4mm  0.6mm 0.8mm */
 enum NozzleDiameterType : int
@@ -110,56 +212,6 @@ enum class DevFirmwareUpgradeState : int
     UpgradingFinished = 3
 };
 
-struct DevNozzleMappingResult
-{
-    friend class MachineObject;
-public:
-    void Clear();
-
-    bool HasResult() const { return !m_result.empty();}
-    std::string GetResultStr() const { return m_result; }
-
-    // mqtt error info
-    std::string GetMqttReason() const { return m_mqtt_reason; }
-
-    // command error info
-    int GetErrno() const { return m_errno; }
-    std::string GetDetailMsg() const { return m_detail_msg; }
-
-    // nozzle mapping
-    std::unordered_map<int, int> GetNozzleMapping() const { return m_nozzle_mapping; }
-    nlohmann::json GetNozzleMappingJson() const { return m_nozzle_mapping_json; }
-    void SetManualNozzleMapping(Slic3r::MachineObject* obj, int fila_id, int nozzle_pos_id);
-    int  GetMappedNozzlePosIdByFilaId(Slic3r::MachineObject* obj, int fila_id) const;// return -1 if not mapped
-
-    // flush weight
-    float  GetFlushWeightBase() const { return m_flush_weight_base;}
-    float  GetFlushWeightCurrent() const { return m_flush_weight_current; }
-
-public:
-    void ParseAutoNozzleMapping(Slic3r::MachineObject* obj, const nlohmann::json& print_jj);
-
-private:
-    float  GetFlushWeight(Slic3r::MachineObject* obj) const;
-
-private:
-    std::string m_sequence_id;
-
-    std::string m_result;
-    std::string m_mqtt_reason;
-    std::string m_type; // auto or manual
-
-    int         m_errno;
-    std::string m_detail_msg;
-    nlohmann::json m_detail_json;
-
-    nlohmann::json m_nozzle_mapping_json;
-    std::unordered_map<int, int> m_nozzle_mapping; // key: fila_id, value: nozzle_id (from 0x10), the tar_id is no extruder
-
-    float m_flush_weight_base = -1;// the base weight for flush
-    float m_flush_weight_current = -1;// the weight current
-};
-
 class devPrinterUtil
 {
 public:
@@ -170,6 +222,16 @@ public:
     static bool IsVirtualSlot(int ams_id) { return (ams_id == VIRTUAL_TRAY_MAIN_ID || ams_id == VIRTUAL_TRAY_DEPUTY_ID);}
     static bool IsVirtualSlot(const std::string& ams_id) { return (ams_id == VIRTUAL_AMS_MAIN_ID_STR || ams_id == VIRTUAL_AMS_DEPUTY_ID_STR); }
 };
+
+namespace GUI
+{
+enum PrintFromType
+{
+    FROM_NORMAL,
+    FROM_SDCARD_VIEW,
+    FROM_PRINT_QUEUE,
+};
+}
 
 };// namespace Slic3r
 

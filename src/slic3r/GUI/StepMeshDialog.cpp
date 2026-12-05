@@ -11,6 +11,7 @@
 #include "Widgets/Button.hpp"
 #include "Widgets/TextInput.hpp"
 #include <chrono>
+#include "libslic3r/Log.hpp"
 
 using namespace Slic3r;
 using namespace Slic3r::GUI;
@@ -62,6 +63,7 @@ bool StepMeshDialog:: validate_number_range(const wxString& value, double min, d
             return false;
         }
     } catch (...) {
+        BOOST_LOG_TRIVIAL(warning) << current_exception_message();
         return false;
     }
 
@@ -269,7 +271,7 @@ StepMeshDialog::StepMeshDialog(wxWindow* parent, Slic3r::Step& file, double line
     m_button_ok = new Button(this, _L("OK"));
     m_button_ok->SetBackgroundColor(btn_bg_green);
     m_button_ok->SetBorderColor(*wxWHITE);
-    m_button_ok->SetTextColor(wxColour(0xFFFFFE));
+    m_button_ok->SetTextColor(wxColour("#FFFFFE"));
     m_button_ok->SetFont(Label::Body_12);
     m_button_ok->SetSize(BUTTON_SIZE);
     m_button_ok->SetMinSize(BUTTON_SIZE);
@@ -287,6 +289,7 @@ StepMeshDialog::StepMeshDialog(wxWindow* parent, Slic3r::Step& file, double line
             wxGetApp().app_config->set("linear_defletion", float_to_string_decimal_point(get_linear_defletion(), 3));
             wxGetApp().app_config->set("angle_defletion", float_to_string_decimal_point(get_angle_defletion(), 2));
 
+            log_step_tree_structure();
             EndModal(wxID_OK);
         }
         SetFocusIgnoringChildren();
@@ -336,8 +339,17 @@ StepMeshDialog::~StepMeshDialog()
     stop_task();
 }
 
+void StepMeshDialog::log_step_tree_structure()
+{
+    m_file.dump_structure_tree();
+}
+
 void StepMeshDialog::on_task_done(wxCommandEvent& event)
 {
+    // A queued completion from an older run must not overwrite the label or
+    // join the task that replaced it.
+    if (event.GetInt() != m_mesh_generation)
+        return;
     wxString text = event.GetString();
     mesh_face_number_text->SetLabel(text);
     if(m_task) {
@@ -370,14 +382,23 @@ void StepMeshDialog::update_mesh_number_text()
     wxString newText = wxString::Format(_L("Calculating, please wait..."));
     mesh_face_number_text->SetLabel(newText);
     stop_task();
+    // OK stays disabled until this run posts its result. The worker does not
+    // post when the cancel flag is set, so make sure the run starts with it clear.
+    m_file.m_stop_mesh.store(false);
+    const int generation = ++m_mesh_generation;
     if (!m_task) {
-        m_task = new boost::thread(Slic3r::create_thread([this]() -> void {
+        m_task = new boost::thread(Slic3r::create_thread([this, generation]() -> void {
             m_mesh_number = m_file.get_triangle_num(get_linear_defletion(), get_angle_defletion());
+            // Cancel and a real zero both return 0. Only a finished, non-cancelled
+            // run posts a completion event.
+            if (m_file.m_stop_mesh.load())
+                return;
+            wxString number_text = wxString::Format("%d", m_mesh_number);
+            wxCommandEvent event(wxEVT_THREAD_DONE);
+            event.SetInt(generation);
+            event.SetString(number_text);
+            wxPostEvent(this, event);
             if (m_mesh_number != 0) {
-                wxString number_text = wxString::Format("%d", m_mesh_number);
-                wxCommandEvent event(wxEVT_THREAD_DONE);
-                event.SetString(number_text);
-                wxPostEvent(this, event);
                 m_last_linear = get_linear_defletion();
                 m_last_angle  = get_angle_defletion();
             }

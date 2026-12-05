@@ -2,12 +2,18 @@
 #include "ConfigManipulation.hpp"
 #include "I18N.hpp"
 #include "GUI_App.hpp"
+#include "Plater.hpp"
+#include "PartPlate.hpp"
 #include "format.hpp"
 #include "libslic3r/Model.hpp"
 #include "libslic3r/PresetBundle.hpp"
+#include "libslic3r/SupportRecommendedParams.hpp"
 #include "MsgDialog.hpp"
+#include "AlertDialog.hpp"
 
 #include <wx/msgdlg.h>
+#include <variant>
+#include "libslic3r/Log.hpp"
 
 namespace Slic3r {
 namespace GUI {
@@ -50,74 +56,51 @@ void ConfigManipulation::toggle_line(const std::string& opt_key, const bool togg
         cb_toggle_line(opt_key, toggle, opt_index);
 }
 
-void ConfigManipulation::check_nozzle_recommended_temperature_range(DynamicPrintConfig *config) {
+void ConfigManipulation::report_nozzle_temperature_out_of_range(long entered, int min_allowed, int max_allowed)
+{
     if (is_msg_dlg_already_exist)
         return;
 
-    int temperature_range_low, temperature_range_high;
-    if (!get_temperature_range(config, temperature_range_low, temperature_range_high)) return;
+    const int reset_to = entered > max_allowed ? max_allowed : min_allowed;
+    BOOST_LOG_TRIVIAL(warning) << "nozzle temperature " << entered << " is outside [" << min_allowed << ", " << max_allowed
+                               << "], reset to " << reset_to;
 
-    wxString msg_text;
-    bool     need_check = false;
-    if (temperature_range_low < 190 || temperature_range_high > 300) {
-        msg_text += _L("The recommended minimum temperature is less than 190 degree or the recommended maximum temperature is greater than 300 degree.\n");
-        need_check = true;
-    }
-    if (temperature_range_low > temperature_range_high) {
-        msg_text += _L("The recommended minimum temperature cannot be higher than the recommended maximum temperature.\n");
-        need_check = true;
-    }
-    if (need_check) {
-        msg_text += _L("Please check.\n");
-        MessageDialog dialog(m_msg_dlg_parent, msg_text, "", wxICON_WARNING | wxOK);
-        is_msg_dlg_already_exist = true;
-        dialog.ShowModal();
+    AlertDialog dialog(m_msg_dlg_parent, _L("Error"),
+                       wxString::Format(_L("The set temperature exceeds the allowed range for this filament (%d°C–%d°C) and has been reset to %d°C."),
+                                        min_allowed, max_allowed, reset_to));
+    dialog.AddButton(wxID_OK, _L("OK"), AlertButtonRole::Primary);
+    is_msg_dlg_already_exist = true;
+    dialog.ShowModal();
+
+    // The clamp right after this returns changes the value; the guard keeps other checks of that change quiet
+    if (m_msg_dlg_parent)
+        m_msg_dlg_parent->CallAfter([this]() { is_msg_dlg_already_exist = false; });
+    else
         is_msg_dlg_already_exist = false;
-    }
 }
 
-void ConfigManipulation::check_nozzle_temperature_range(DynamicPrintConfig *config)
+void ConfigManipulation::check_tower_interface_print_temp(DynamicPrintConfig *config, int variant_idx)
 {
     if (is_msg_dlg_already_exist)
         return;
 
-    int temperature_range_low, temperature_range_high;
-    if (!get_temperature_range(config, temperature_range_low, temperature_range_high)) return;
-
-    if (config->has("nozzle_temperature")) {
-        if (config->opt_int_nullable("nozzle_temperature", 0) < temperature_range_low || config->opt_int_nullable("nozzle_temperature", 0) > temperature_range_high) {
-            wxString msg_text = _(L("Nozzle may be blocked when the temperature is out of recommended range.\n"
-                                    "Please confirm whether to use the temperature for printing.\n\n"));
-            msg_text += wxString::Format(_L("Recommended nozzle temperature of this filament type is [%d, %d] degree centigrade"), temperature_range_low, temperature_range_high);
-            MessageDialog dialog(m_msg_dlg_parent, msg_text, "", wxICON_WARNING | wxOK);
-            is_msg_dlg_already_exist = true;
-            dialog.ShowModal();
-            is_msg_dlg_already_exist = false;
-        }
-    }
-}
-
-void ConfigManipulation::check_nozzle_temperature_initial_layer_range(DynamicPrintConfig* config)
-{
-    if (is_msg_dlg_already_exist)
+    auto *interface_temps = config->option<ConfigOptionInts>("filament_tower_interface_print_temp");
+    auto *nozzle_temps    = config->option<ConfigOptionIntsNullable>("nozzle_temperature");
+    if (!interface_temps || !nozzle_temps || interface_temps->empty() || nozzle_temps->empty())
         return;
 
-    int temperature_range_low, temperature_range_high;
-    if (!get_temperature_range(config, temperature_range_low, temperature_range_high)) return;
+    // -1 means "use the max recommended nozzle temperature", which is not a user-set value.
+    const int interface_temp = interface_temps->get_at(variant_idx);
+    const int nozzle_temp    = nozzle_temps->get_at(variant_idx);
+    if (interface_temp < 0 || nozzle_temp == ConfigOptionIntsNullable::nil_value() || interface_temp >= nozzle_temp)
+        return;
 
-    if (config->has("nozzle_temperature_initial_layer")) {
-        if (config->opt_int_nullable("nozzle_temperature_initial_layer", 0) < temperature_range_low ||
-            config->opt_int_nullable("nozzle_temperature_initial_layer", 0) > temperature_range_high)
-        {
-            wxString msg_text = _(L("Nozzle may be blocked when the temperature is out of recommended range.\n"
-                "Please confirm whether to use the temperature for printing.\n\n"));
-            msg_text += wxString::Format(_L("Recommended nozzle temperature of this filament type is [%d, %d] degree centigrade"), temperature_range_low, temperature_range_high);
-            MessageDialog dialog(m_msg_dlg_parent, msg_text, "", wxICON_WARNING | wxOK);
-            is_msg_dlg_already_exist = true;
-            dialog.ShowModal();
-            is_msg_dlg_already_exist = false;
-        }
-    }
+    MessageDialog dialog(m_msg_dlg_parent,
+                         _L("To ensure the print quality of the prime tower interface layer, the interface layer print temperature should preferably be greater than or equal to the nozzle temperature."),
+                         "", wxICON_WARNING | wxOK);
+    is_msg_dlg_already_exist = true;
+    dialog.ShowModal();
+    is_msg_dlg_already_exist = false;
 }
 
 
@@ -161,7 +144,7 @@ void ConfigManipulation::check_filament_scarf_setting(DynamicPrintConfig *config
 
     }
     if (post_warning) {
-        const wxString msg_text = _(L("Should not large than 100%.\nReset to defualt"));
+        const wxString msg_text = _(L("Should not large than 100%.\nReset to default"));
         MessageDialog  dialog(nullptr, msg_text, "", wxICON_WARNING | wxOK);
         is_msg_dlg_already_exist = true;
         dialog.ShowModal();
@@ -169,32 +152,69 @@ void ConfigManipulation::check_filament_scarf_setting(DynamicPrintConfig *config
         is_msg_dlg_already_exist = false;
     }
 }
-void ConfigManipulation::check_chamber_temperature(DynamicPrintConfig* config)
+
+// The top/bottom shell keeps growing until both the layer count and the thickness criteria are
+// satisfied (see PrintObject::discover_vertical_shells), so the shell that really gets printed is
+// the larger of the two. A zero thickness disables the thickness criterion.
+static int effective_shell_layers(const DynamicPrintConfig *config, const char *layers_key, const char *thickness_key)
 {
-    const static std::map<std::string, int>recommend_temp_map = {
-        {"PLA",45},
-        {"PLA-CF",45},
-        {"PVA",45},
-        {"TPU",50},
-        {"TPU-AMS",50},
-        {"PETG",55},
-        {"PCTG",55},
-        {"PETG-CF",55}
+    const int shell_layers = config->opt_int(layers_key);
+    if (shell_layers <= 0)
+        return 0;
+    const double thickness    = config->opt_float(thickness_key);
+    const double layer_height = config->opt_float("layer_height");
+    // Mirrors the "print_z difference < thickness - EPSILON" test the slicer uses to stop growing.
+    const int    layers_from_thickness = (thickness > EPSILON && layer_height > EPSILON) ?
+        int(std::ceil((thickness - EPSILON) / layer_height)) : 0;
+    return std::max(shell_layers, layers_from_thickness);
+}
+
+// Painted top/bottom color is projected into the shell layer by layer, so a penetration deeper
+// than the printed shell would color the sparse infill and fail to print.
+// Use the actual printed shell depth, which is the larger of the configured layer count and the
+// thickness-derived layer count.
+void ConfigManipulation::check_color_penetration_layers(DynamicPrintConfig *config, const std::string &edited_key)
+{
+    struct ShellSide {
+        const char *penetration_key;
+        const char *layers_key;
+        const char *thickness_key;
     };
-   bool support_chamber_temp_control=GUI::wxGetApp().preset_bundle->printers.get_selected_preset().config.opt_bool("support_chamber_temp_control");
-    if (support_chamber_temp_control&&config->has("chamber_temperatures")) {
-        std::string filament_type = config->option<ConfigOptionStrings>("filament_type")->get_at(0);
-        auto iter = recommend_temp_map.find(filament_type);
-        if (iter!=recommend_temp_map.end()) {
-            if (iter->second < config->option<ConfigOptionInts>("chamber_temperatures")->get_at(0)) {
-                wxString msg_text = wxString::Format(_L("Current chamber temperature is higher than the material's safe temperature,it may result in material softening and clogging.The maximum safe temperature for the material is %d"), iter->second);
-                MessageDialog dialog(m_msg_dlg_parent, msg_text, "", wxICON_WARNING | wxOK);
-                is_msg_dlg_already_exist = true;
-                dialog.ShowModal();
-                is_msg_dlg_already_exist = false;
-            }
+    static const ShellSide shell_sides[] = {
+        {"top_color_penetration_layers",    "top_shell_layers",    "top_shell_thickness"},
+        {"bottom_color_penetration_layers", "bottom_shell_layers", "bottom_shell_thickness"},
+    };
+
+    DynamicPrintConfig new_conf = *config;
+    bool               clamped  = false;
+    bool               show_dlg = false;
+    int                dlg_max_layers = 0;
+    wxString           dlg_label;
+    for (const ShellSide &side : shell_sides) {
+        if (!config->has(side.penetration_key) || !config->has(side.layers_key))
+            continue;
+        const int max_layers = effective_shell_layers(config, side.layers_key, side.thickness_key);
+        // An open top/bottom has no solid shell to penetrate into, leave the value alone.
+        if (max_layers <= 0 || config->opt_int(side.penetration_key) <= max_layers)
+            continue;
+        new_conf.set_key_value(side.penetration_key, new ConfigOptionInt(max_layers));
+        clamped = true;
+        // Warn on any user edit that breaks the pair, including shrinking the shell.
+        if (edited_key == side.penetration_key || edited_key == side.layers_key ||
+            edited_key == side.thickness_key || edited_key == "layer_height") {
+            show_dlg       = true;
+            dlg_max_layers = max_layers;
+            dlg_label      = _(print_config_def.get(side.penetration_key)->label);
         }
     }
+
+    if (clamped)
+        apply(config, &new_conf);
+    if (show_dlg)
+        show_error(m_msg_dlg_parent, _L("Value is out of range.") + "\n" +
+            GUI::format_wxstr(_L("%1% cannot exceed the shell layers (%2%), otherwise the painted color would "
+                                 "reach the sparse infill."),
+                              dlg_label, dlg_max_layers));
 }
 
 void ConfigManipulation::update_print_fff_config(DynamicPrintConfig* config, const bool is_global_config, const bool is_plate_config)
@@ -222,29 +242,6 @@ void ConfigManipulation::update_print_fff_config(DynamicPrintConfig* config, con
         is_msg_dlg_already_exist = false;
     }
 
-    //BBS: limite the max layer_herght
-    if (config->opt_float("layer_height") > 0.6 + EPSILON) {
-        const wxString msg_text = _(L("Too large layer height.\nReset to 0.2"));
-        if (wxGetApp().app_config->get("developer_mode") == "true") {
-            MessageDialog dialog(nullptr, msg_text, "", wxICON_WARNING | wxYES_NO);
-            is_msg_dlg_already_exist = true;
-            if (dialog.ShowModal() == wxID_YES) {
-                DynamicPrintConfig new_conf = *config;
-                new_conf.set_key_value("layer_height", new ConfigOptionFloat(0.2));
-                apply(config, &new_conf);
-            }
-            is_msg_dlg_already_exist = false;
-        } else {
-            MessageDialog      dialog(nullptr, msg_text, "", wxICON_WARNING | wxOK);
-            DynamicPrintConfig new_conf = *config;
-            is_msg_dlg_already_exist    = true;
-            dialog.ShowModal();
-            new_conf.set_key_value("layer_height", new ConfigOptionFloat(0.2));
-            apply(config, &new_conf);
-            is_msg_dlg_already_exist = false;
-        }
-    }
-
     //limit scarf start height
     double seam_slope_start_height = config->option<ConfigOptionFloatOrPercent>("seam_slope_start_height")->get_abs_value(1);
     bool   reset_slope_start_height = false;
@@ -257,7 +254,7 @@ void ConfigManipulation::update_print_fff_config(DynamicPrintConfig* config, con
     }
 
     if (reset_slope_start_height) {
-        const wxString     msg_text = _(L("Should not large than layer height.\nReset to 10%"));
+        const wxString     msg_text = _(L("Should not be larger than layer height.\nReset to 10%"));
         MessageDialog      dialog(nullptr, msg_text, "", wxICON_WARNING | wxOK);
         DynamicPrintConfig new_conf = *config;
         is_msg_dlg_already_exist    = true;
@@ -388,6 +385,19 @@ void ConfigManipulation::update_print_fff_config(DynamicPrintConfig* config, con
         is_msg_dlg_already_exist = false;
     }
 
+    // Interlocking beam width must be > 0 when beam interlocking is enabled (zero causes divide-by-zero in backend).
+    if (config->opt_bool("interlocking_beam") && config->opt_float("interlocking_beam_width") <= 0.)
+    {
+        const wxString msg_text = _(L("Interlocking beam width can't be zero when beam interlocking is enabled.\nReset to 0.01 mm."));
+        MessageDialog dialog(m_msg_dlg_parent, msg_text, "", wxICON_WARNING | wxOK);
+        DynamicPrintConfig new_conf = *config;
+        is_msg_dlg_already_exist = true;
+        dialog.ShowModal();
+        new_conf.set_key_value("interlocking_beam_width", new ConfigOptionFloat(0.01));
+        apply(config, &new_conf);
+        is_msg_dlg_already_exist = false;
+    }
+
     if (config->option<ConfigOptionBool>("enable_wrapping_detection")->value) {
         std::string printer_type = wxGetApp().preset_bundle->printers.get_edited_preset().get_printer_type(wxGetApp().preset_bundle);
         if (!DevPrinterConfigUtil::support_wrapping_detection(printer_type)) {
@@ -453,6 +463,8 @@ void ConfigManipulation::update_print_fff_config(DynamicPrintConfig* config, con
                     new_conf.set_key_value("enforce_support_layers", new ConfigOptionInt(0));
                     new_conf.set_key_value("ensure_vertical_shell_thickness", new ConfigOptionEnum<EnsureVerticalThicknessLevel>(EnsureVerticalThicknessLevel::evtEnabled));
                     new_conf.set_key_value("detect_thin_wall", new ConfigOptionBool(false));
+                    new_conf.set_key_value("alternate_extra_wall", new ConfigOptionBool(false));
+                    new_conf.set_key_value("periodic_modifier", new ConfigOptionBool(false));
             }
 
             timelapse_type = TimelapseType::tlTraditional;
@@ -478,15 +490,6 @@ void ConfigManipulation::update_print_fff_config(DynamicPrintConfig* config, con
                 cb_value_change("enable_support", false);
         }
         is_msg_dlg_already_exist = false;
-    }
-
-    if (is_global_config && (config->opt_int("wall_filament") || config->opt_int("sparse_infill_filament")
-        || config->opt_int("solid_infill_filament") )) {
-        DynamicPrintConfig new_conf = *config;
-        new_conf.set_key_value("wall_filament", new ConfigOptionInt(0));
-        new_conf.set_key_value("sparse_infill_filament", new ConfigOptionInt(0));
-        new_conf.set_key_value("solid_infill_filament", new ConfigOptionInt(0));
-        apply(config, &new_conf);
     }
 
     //BBS
@@ -519,6 +522,28 @@ void ConfigManipulation::update_print_fff_config(DynamicPrintConfig* config, con
     //    }
     //    is_msg_dlg_already_exist = false;
     //}
+
+    // Fuzzy skin Extrusion/Combined modes require Arachne wall generator
+    if (config->opt_enum<FuzzySkinType>("fuzzy_skin") != FuzzySkinType::Disabled_fuzzy &&
+        config->opt_enum<PerimeterGeneratorType>("wall_generator") == PerimeterGeneratorType::Classic &&
+        (config->opt_enum<FuzzySkinMode>("fuzzy_skin_mode") == FuzzySkinMode::Extrusion ||
+         config->opt_enum<FuzzySkinMode>("fuzzy_skin_mode") == FuzzySkinMode::Combined))
+    {
+        const wxString msg_text = _(L("Fuzzy skin [Extrusion] and [Combined] modes require the Arachne wall generator.\n\n"
+                                      "Do you want to change these settings automatically?\n"
+                                      "Yes - Enable Arachne wall generator\n"
+                                      "No - Keep current wall generator and set fuzzy skin to [Displacement] mode"));
+        MessageDialog      dialog(m_msg_dlg_parent, msg_text, "", wxICON_WARNING | wxYES_NO);
+        DynamicPrintConfig new_conf = *config;
+        is_msg_dlg_already_exist    = true;
+        if (dialog.ShowModal() == wxID_YES) {
+            new_conf.set_key_value("wall_generator", new ConfigOptionEnum<PerimeterGeneratorType>(PerimeterGeneratorType::Arachne));
+        } else {
+            new_conf.set_key_value("fuzzy_skin_mode", new ConfigOptionEnum<FuzzySkinMode>(FuzzySkinMode::Displacement));
+        }
+        apply(config, &new_conf);
+        is_msg_dlg_already_exist = false;
+    }
 
     // BBS
     int filament_cnt = wxGetApp().preset_bundle->filament_presets.size();
@@ -582,22 +607,11 @@ void ConfigManipulation::update_print_fff_config(DynamicPrintConfig* config, con
     }
 #endif
 
-    // Check "enable_support" and "overhangs" relations only on global settings level
-    if (is_global_config && config->opt_bool("enable_support")) {
-        // Ask only once.
-        if (!m_support_material_overhangs_queried) {
-            m_support_material_overhangs_queried = true;
-            if (!config->opt_bool("detect_overhang_wall")/* != 1*/) {
-                //BBS: detect_overhang_wall is setting in develop mode. Enable it directly.
-                DynamicPrintConfig new_conf = *config;
-                new_conf.set_key_value("detect_overhang_wall", new ConfigOptionBool(true));
-                apply(config, &new_conf);
-            }
-        }
-    }
-    else {
-        m_support_material_overhangs_queried = false;
-    }
+    // Removed: legacy "develop mode" auto-restore that forced detect_overhang_wall back
+    // to true whenever enable_support was on. It silently overrode user intent across
+    // project save/reopen (e.g. system preset + enable_support => detect_overhang_wall
+    // came back checked after reopening the 3MF). User toggles for detect_overhang_wall
+    // must be respected.
 
     if (config->opt_bool("enable_support")) {
         auto   support_type = config->opt_enum<SupportType>("support_type");
@@ -650,17 +664,23 @@ void ConfigManipulation::update_print_fff_config(DynamicPrintConfig* config, con
     }
 
     // BBS
-    static const char* keys[] = { "support_filament", "support_interface_filament"};
-    for (int i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
-        std::string key = std::string(keys[i]);
+    static const char* filament_slot_keys[] = { "support_filament", "support_interface_filament",
+        "wall_filament", "sparse_infill_filament", "solid_infill_filament"};
+    for (int i = 0; i < sizeof(filament_slot_keys) / sizeof(filament_slot_keys[0]); i++) {
+        std::string key = std::string(filament_slot_keys[i]);
         auto* opt = dynamic_cast<ConfigOptionInt*>(config->option(key, false));
         if (opt != nullptr) {
-            if (opt->getInt() > filament_cnt) {
+            int val = opt->getInt();
+            bool out_of_range = val > filament_cnt;
+            bool is_mixed = (val > 0 && val <= filament_cnt &&
+                             wxGetApp().preset_bundle->is_mixed_filament(val - 1));
+            if (out_of_range || is_mixed) {
                 DynamicPrintConfig new_conf = *config;
-                const DynamicPrintConfig *conf_temp = wxGetApp().plater()->config();
                 int new_value = 0;
-                if (conf_temp != nullptr && conf_temp->has(key)) {
-                    new_value = conf_temp->opt_int(key);
+                if (out_of_range) {
+                    const DynamicPrintConfig *conf_temp = wxGetApp().plater()->config();
+                    if (conf_temp != nullptr && conf_temp->has(key))
+                        new_value = conf_temp->opt_int(key);
                 }
                 new_conf.set_key_value(key, new ConfigOptionInt(new_value));
                 apply(config, &new_conf);
@@ -682,7 +702,8 @@ void ConfigManipulation::update_print_fff_config(DynamicPrintConfig* config, con
     // layer_height shouldn't be equal to zero
     float skin_depth = config->opt_float("skin_infill_depth");
     if (config->opt_float("infill_lock_depth") > skin_depth) {
-        const wxString     msg_text = _(L("lock depth should smaller than skin depth.\nReset to 50%% of skin depth"));
+        // xgettext:no-c-format, no-boost-format
+        const wxString     msg_text = _(L("lock depth should smaller than skin depth.\nReset to 50% of skin depth"));
         MessageDialog      dialog(m_msg_dlg_parent, msg_text, "", wxICON_WARNING | wxOK);
         DynamicPrintConfig new_conf = *config;
         is_msg_dlg_already_exist    = true;
@@ -690,6 +711,107 @@ void ConfigManipulation::update_print_fff_config(DynamicPrintConfig* config, con
         new_conf.set_key_value("infill_lock_depth", new ConfigOptionFloat(skin_depth / 2));
         apply(config, &new_conf);
         is_msg_dlg_already_exist = false;
+    }
+
+    if (config->opt_bool("alternate_extra_wall") && config->opt_bool("spiral_mode") && applying_keys().empty()) {
+        const wxString msg_text = _L("Alternate extra wall is incompatible with spiral vase mode. To enable alternate extra wall, the following adjustments are recommended:")
+                                  + wxString("\n  - ") + _L("Set ensure vertical shell thickness to Partial.")
+                                  + wxString("\n  - ") + wxString::Format(_L("Set wall loops to %d."), 2)
+                                  + wxString("\n  - ") + wxString::Format(_L("Set sparse infill density to %d%%."), 15)
+                                  + wxString("\n  - ") + _L("Disable spiral vase mode.")
+                                  + "\n\n"
+                                  + _L("Change these settings automatically?\n"
+                                       "Yes - Apply and keep alternate extra wall enabled\n"
+                                       "No  - Don't use alternate extra wall");
+        MessageDialog dialog(wxGetApp().plater(), msg_text, "", wxICON_WARNING | wxYES | wxNO);
+        is_msg_dlg_already_exist = true;
+        auto answer = dialog.ShowModal();
+        is_msg_dlg_already_exist = false;
+        if (answer == wxID_YES) {
+            DynamicPrintConfig new_conf = *config;
+            new_conf.set_key_value("ensure_vertical_shell_thickness",
+                                   new ConfigOptionEnum<EnsureVerticalThicknessLevel>(EnsureVerticalThicknessLevel::evtPartial));
+            new_conf.set_key_value("wall_loops", new ConfigOptionInt(2));
+            new_conf.set_key_value("sparse_infill_density", new ConfigOptionPercent(15));
+            new_conf.set_key_value("spiral_mode", new ConfigOptionBool(false));
+            apply(config, &new_conf);
+        } else {
+            DynamicPrintConfig new_conf = *config;
+            new_conf.set_key_value("alternate_extra_wall", new ConfigOptionBool(false));
+            apply(config, &new_conf);
+        }
+    }
+
+    if (config->has("periodic_modifier") && config->opt_bool("periodic_modifier") && config->opt_bool("spiral_mode") && applying_keys().empty()) {
+        const wxString msg_text = _L("Periodic modifier is incompatible with spiral vase mode. To enable periodic modifier, the following adjustments are recommended:")
+                                  + wxString("\n  - ") + _L("Disable spiral vase mode.")
+                                  + "\n\n"
+                                  + _L("Change these settings automatically?\n"
+                                       "Yes - Apply and keep periodic modifier enabled\n"
+                                       "No  - Don't use periodic modifier");
+        MessageDialog dialog(wxGetApp().plater(), msg_text, "", wxICON_WARNING | wxYES | wxNO);
+        is_msg_dlg_already_exist = true;
+        auto answer = dialog.ShowModal();
+        is_msg_dlg_already_exist = false;
+        if (answer == wxID_YES) {
+            DynamicPrintConfig new_conf = *config;
+            new_conf.set_key_value("spiral_mode", new ConfigOptionBool(false));
+            apply(config, &new_conf);
+        } else {
+            DynamicPrintConfig new_conf = *config;
+            new_conf.set_key_value("periodic_modifier", new ConfigOptionBool(false));
+            apply(config, &new_conf);
+        }
+    }
+
+    // Single consolidated prompt for non-optimal companion settings when alternate extra wall
+    // is on: EVT == Enabled, wall_loops != 2, sparse_infill_density == 0. Skip during apply()
+    // cascades so density sync (Tab::on_value_change skeleton/skin) does not double-prompt.
+    {
+        const bool alt_on       = config->opt_bool("alternate_extra_wall");
+        const auto evt          = config->opt_enum<EnsureVerticalThicknessLevel>("ensure_vertical_shell_thickness");
+        const int  wall_loops   = config->opt_int("wall_loops");
+        const int  density      = config->option<ConfigOptionPercent>("sparse_infill_density")->value;
+        const bool evt_enabled  = evt == EnsureVerticalThicknessLevel::evtEnabled;
+        const bool walls_not_rec = wall_loops != 2;
+        const bool density_zero = density == 0;
+        const bool suboptimal   = evt_enabled || walls_not_rec || density_zero;
+
+        if (!alt_on || !suboptimal)
+            m_alt_suboptimal_acknowledged = false;
+
+        if (alt_on && !config->opt_bool("spiral_mode") && suboptimal && !m_alt_suboptimal_acknowledged && applying_keys().empty()) {
+            wxString adjustments;
+            if (evt_enabled)
+                adjustments += wxString("\n  - ") + _L("Set ensure vertical shell thickness to Partial.");
+            if (walls_not_rec)
+                adjustments += "\n  - " + wxString::Format(_L("Set wall loops to %d."), 2);
+            if (density_zero)
+                adjustments += "\n  - " + wxString::Format(_L("Set sparse infill density to %d%%."), 15);
+
+            const wxString msg_text = _L("For alternate extra wall to work properly, the following adjustments are recommended:")
+                                      + adjustments + "\n\n"
+                                      + _L("Apply these adjustments?\n"
+                                           "Yes - Apply and keep alternate extra wall enabled\n"
+                                           "No  - Keep current settings and alternate extra wall enabled");
+            MessageDialog dialog(wxGetApp().plater(), msg_text, "", wxICON_WARNING | wxYES | wxNO);
+            is_msg_dlg_already_exist = true;
+            auto answer = dialog.ShowModal();
+            is_msg_dlg_already_exist = false;
+            if (answer == wxID_YES) {
+                DynamicPrintConfig new_conf = *config;
+                if (evt_enabled)
+                    new_conf.set_key_value("ensure_vertical_shell_thickness",
+                                           new ConfigOptionEnum<EnsureVerticalThicknessLevel>(EnsureVerticalThicknessLevel::evtPartial));
+                if (walls_not_rec)
+                    new_conf.set_key_value("wall_loops", new ConfigOptionInt(2));
+                if (density_zero)
+                    new_conf.set_key_value("sparse_infill_density", new ConfigOptionPercent(15));
+                apply(config, &new_conf);
+            } else {
+                m_alt_suboptimal_acknowledged = true;
+            }
+        }
     }
 }
 
@@ -721,7 +843,7 @@ void ConfigManipulation::toggle_print_fff_options(DynamicPrintConfig *config, in
 {
     bool have_perimeters = config->opt_int("wall_loops") > 0;
     for (auto el : { "ensure_vertical_shell_thickness", "detect_thin_wall", "detect_overhang_wall",
-                    "seam_position","seam_placement_away_from_overhangs","seam_gap","wipe_speed", "wall_sequence", "outer_wall_line_width",
+                    "seam_position","seam_placement_away_from_overhangs","seam_embedded_headroom","seam_gap","wipe_speed", "wall_sequence", "outer_wall_line_width",
                     "inner_wall_speed", "outer_wall_speed","small_perimeter_speed", "small_perimeter_threshold" })
         toggle_field(el, have_perimeters);
 
@@ -749,6 +871,18 @@ void ConfigManipulation::toggle_print_fff_options(DynamicPrintConfig *config, in
     //cross zag
     bool is_cross_zag  = have_infill && config->option<ConfigOptionEnum<InfillPattern>>("sparse_infill_pattern")->value == InfillPattern::ipCrossZag;
     bool is_locked_zig = have_infill && config->option<ConfigOptionEnum<InfillPattern>>("sparse_infill_pattern")->value == InfillPattern::ipLockedZag;
+    bool is_conformal_pattern = have_infill && (pattern == InfillPattern::ipZigZag || pattern == InfillPattern::ipCrossZag ||
+                                                pattern == InfillPattern::ipLockedZag || pattern == InfillPattern::ipRectilinear ||
+                                                pattern == InfillPattern::ipAlignedRectilinear);
+    toggle_line("conformal_infill", is_conformal_pattern);
+    bool conformal_on = is_conformal_pattern && config->option<ConfigOptionBool>("conformal_infill") &&
+                        config->option<ConfigOptionBool>("conformal_infill")->value;
+    toggle_line("conformal_stagger", conformal_on);
+    toggle_line("conformal_link_keep_layers", conformal_on);
+    toggle_line("conformal_link_flip_layers", conformal_on);
+    toggle_line("conformal_pole", conformal_on);
+    toggle_line("conformal_ray_count", conformal_on);
+    toggle_line("conformal_hub_radius", conformal_on);
 
     for (auto el : {"infill_instead_top_bottom_surfaces","skeleton_infill_density", "skin_infill_density", "infill_lock_depth", "skin_infill_depth", "skin_infill_line_width", "skeleton_infill_line_width", "locked_skin_infill_pattern", "locked_skeleton_infill_pattern"})
         toggle_line(el, is_locked_zig);
@@ -762,6 +896,10 @@ void ConfigManipulation::toggle_print_fff_options(DynamicPrintConfig *config, in
     bool lattice_options = have_infill && config->option<ConfigOptionEnum<InfillPattern>>("sparse_infill_pattern")->value == InfillPattern::ip2DLattice;
     for (auto el : {"sparse_infill_lattice_angle_1", "sparse_infill_lattice_angle_2"}) toggle_line(el, lattice_options);
 
+    bool have_periodic_modifier = config->has("periodic_modifier") && config->opt_bool("periodic_modifier");
+    for (auto el : { "periodic_modifier_skip_layers", "periodic_modifier_apply_layers" })
+        toggle_line(el, have_periodic_modifier);
+
     bool has_spiral_vase         = config->opt_bool("spiral_mode");
     toggle_line("spiral_mode_smooth", has_spiral_vase);
     toggle_line("spiral_mode_max_xy_smoothing", config->opt_bool("spiral_mode_smooth"));
@@ -770,7 +908,7 @@ void ConfigManipulation::toggle_print_fff_options(DynamicPrintConfig *config, in
     bool has_bottom_solid_infill = config->opt_int("bottom_shell_layers") > 0;
     bool has_solid_infill 		 = has_top_solid_infill || has_bottom_solid_infill;
     // solid_infill_filament uses the same logic as in Print::extruders()
-    for (auto el : {"top_surface_pattern", "bottom_surface_pattern", "top_surface_density", "bottom_surface_density", "internal_solid_infill_pattern", "solid_infill_filament"})
+    for (auto el : {"top_surface_pattern", "bottom_surface_pattern", "top_surface_density", "bottom_surface_density", "internal_solid_infill_pattern", "sub_top_surface_pattern", "solid_infill_filament"})
         toggle_field(el, has_solid_infill);
 
     for (auto el : { "infill_direction", "sparse_infill_line_width", "bridge_angle",
@@ -819,7 +957,14 @@ void ConfigManipulation::toggle_print_fff_options(DynamicPrintConfig *config, in
     // BBS
     SupportType support_type = config->opt_enum<SupportType>("support_type");
     bool have_support_interface = config->opt_int("support_interface_top_layers") > 0 || config->opt_int("support_interface_bottom_layers") > 0;
-    bool have_support_soluble = have_support_material && config->opt_float("support_top_z_distance") == 0;
+    // Multi-diameter: a set project gap replaces the preset one; auto keeps reading the preset.
+    double top_z_distance = config->opt_float("support_top_z_distance");
+    if (is_global_config && multi_nozzle_diameter_mode_enabled(wxGetApp().preset_bundle->project_config)) {
+        if (const double project_gap = project_support_z_distance(wxGetApp().preset_bundle->project_config, "support_top_z_distance");
+            project_gap >= 0.)
+            top_z_distance = project_gap;
+    }
+    bool have_support_soluble = have_support_material && top_z_distance == 0;
     auto support_style = config->opt_enum<SupportMaterialStyle>("support_style");
     for (auto el : { "support_style", "support_base_pattern",
                     "support_base_pattern_spacing", "support_expansion", "support_angle",
@@ -834,11 +979,11 @@ void ConfigManipulation::toggle_print_fff_options(DynamicPrintConfig *config, in
     //toggle_field("support_closing_radius", have_support_material && support_style == smsSnug);
 
     bool support_is_tree = config->opt_bool("enable_support") && is_tree(support_type);
-    for (auto el : {"tree_support_branch_angle", "tree_support_branch_distance", "tree_support_branch_diameter", "tree_support_branch_diameter_angle"})
+    for (auto el : {"tree_support_branch_angle", "tree_support_branch_distance", "tree_support_branch_diameter", "tree_support_branch_diameter_angle", "tree_support_tip_diameter"})
         toggle_field(el, support_is_tree);
 
     // hide tree support settings when normal is selected
-    for (auto el : {"tree_support_branch_angle", "tree_support_branch_distance", "tree_support_branch_diameter", "tree_support_branch_diameter_angle", "max_bridge_length"})
+    for (auto el : {"tree_support_branch_angle", "tree_support_branch_distance", "tree_support_branch_diameter", "tree_support_branch_diameter_angle", "tree_support_tip_diameter", "max_bridge_length"})
         toggle_line(el, support_is_tree);
     toggle_line("support_critical_regions_only", is_auto(support_type) && support_is_tree);
 
@@ -888,8 +1033,36 @@ void ConfigManipulation::toggle_print_fff_options(DynamicPrintConfig *config, in
 
     bool have_prime_tower = config->opt_bool("enable_prime_tower");
     for (auto el :
-         {"prime_tower_width", "prime_tower_brim_width", "prime_tower_skip_points", "prime_tower_rib_wall", "prime_tower_infill_gap", "prime_tower_enable_framework", "prime_tower_max_speed"})
+         {"prime_tower_width", "prime_tower_brim_width", "prime_tower_skip_points", "prime_tower_rib_wall", "prime_tower_infill_gap", "prime_tower_enable_framework", "prime_tower_max_speed",
+          "prime_tower_acceleration", "prime_tower_line_width", "prime_tower_ramming_line_width",
+          "prime_tower_wipe_speed", "prime_tower_wipe_distance",
+          "prime_tower_flat_ironing", "prime_tower_line_ironing", "prime_tower_ironing_speed",
+          "prime_tower_side_scrape"})
         toggle_line(el, have_prime_tower);
+
+    bool have_side_scrape = config->opt_bool("prime_tower_side_scrape") && have_prime_tower;
+    for (auto el : {"prime_tower_side_scrape_face", "prime_tower_side_scrape_length", "prime_tower_side_scrape_height", "prime_tower_side_scrape_speed", "prime_tower_side_scrape_wall_gap",
+                    "prime_tower_side_scrape_point_spacing", "prime_tower_side_scrape_along_length"})
+        toggle_line(el, have_side_scrape);
+
+    {
+        // The prime-tower feedrate factor and tail slowdown only apply to single-extruder
+        // multi-nozzle machines (N1x, handle_hotend_as_extruder), so hide them on other printers.
+        bool handle_hotend_as_extruder = wxGetApp().preset_bundle->printers.get_edited_preset().config.opt_bool("handle_hotend_as_extruder");
+        for (auto el : {"prime_tower_feedrate_factor", "prime_tower_tail_speed_factor", "prime_tower_tail_slowdown_volume"})
+            toggle_line(el, have_prime_tower && handle_hotend_as_extruder);
+    }
+
+    {
+        // Enable tower interface on N1x-style machines (handle_hotend_as_extruder)
+        // and on multi-extruder printers (nozzle_diameter.size() > 1).
+        const auto &printer_config = wxGetApp().preset_bundle->printers.get_edited_preset().config;
+        bool handle_hotend_as_extruder = printer_config.opt_bool("handle_hotend_as_extruder");
+        bool is_multi_extruder = printer_config.option<ConfigOptionFloatsNullable>("nozzle_diameter")->size() > 1;
+        bool is_tower_interface_supported = handle_hotend_as_extruder || is_multi_extruder;
+        toggle_line("enable_tower_interface_features", have_prime_tower && is_tower_interface_supported);
+    }
+    toggle_line("wipe_tower_no_sparse_layers", have_prime_tower);
 
     bool have_rib_wall = config->opt_bool("prime_tower_rib_wall")&&have_prime_tower;
     for (auto el : {"prime_tower_extra_rib_length", "prime_tower_rib_width", "prime_tower_fillet_wall"})
@@ -900,8 +1073,8 @@ void ConfigManipulation::toggle_print_fff_options(DynamicPrintConfig *config, in
 
     bool have_avoid_crossing_perimeters = config->opt_bool("reduce_crossing_wall");
     toggle_line("max_travel_detour_distance", have_avoid_crossing_perimeters);
-    toggle_line("avoid_crossing_wall_includes_support", have_avoid_crossing_perimeters);    
-    
+    toggle_line("avoid_crossing_wall_includes_support", have_avoid_crossing_perimeters);
+
     bool has_overhang_speed = config->opt_bool_nullable("enable_overhang_speed", variant_index);
     for (auto el : { "overhang_1_4_speed", "overhang_2_4_speed", "overhang_3_4_speed", "overhang_4_4_speed"})
         toggle_line(el, has_overhang_speed, variant_index);
@@ -912,15 +1085,17 @@ void ConfigManipulation::toggle_print_fff_options(DynamicPrintConfig *config, in
 
     toggle_line("flush_into_objects", !is_global_config);
     toggle_line("print_flow_ratio", !is_global_config);
-    toggle_line("wall_filament", !is_global_config);
-    toggle_line("solid_infill_filament", !is_global_config);
-    toggle_line("sparse_infill_filament", !is_global_config);
 
     toggle_line("support_interface_not_for_body",config->opt_int("support_interface_filament")&&!config->opt_int("support_filament"));
 
     bool has_fuzzy_skin = (config->opt_enum<FuzzySkinType>("fuzzy_skin") != FuzzySkinType::Disabled_fuzzy);
-    for (auto el : { "fuzzy_skin_thickness", "fuzzy_skin_point_distance"})
+    for (auto el : { "fuzzy_skin_thickness", "fuzzy_skin_point_distance", "fuzzy_skin_first_layer", "fuzzy_skin_noise_type", "fuzzy_skin_mode" })
         toggle_line(el, has_fuzzy_skin);
+
+    NoiseType fuzzy_skin_noise_type = config->opt_enum<NoiseType>("fuzzy_skin_noise_type");
+    toggle_line("fuzzy_skin_scale", fuzzy_skin_noise_type != NoiseType::Classic && has_fuzzy_skin);
+    toggle_line("fuzzy_skin_octaves", fuzzy_skin_noise_type != NoiseType::Classic && fuzzy_skin_noise_type != NoiseType::Voronoi && has_fuzzy_skin);
+    toggle_line("fuzzy_skin_persistence", (fuzzy_skin_noise_type == NoiseType::Perlin || fuzzy_skin_noise_type == NoiseType::Billow) && has_fuzzy_skin);
 
     bool have_arachne = config->opt_enum<PerimeterGeneratorType>("wall_generator") == PerimeterGeneratorType::Arachne;
     for (auto el : { "wall_transition_length", "wall_transition_filter_deviation", "wall_transition_angle",
@@ -1044,7 +1219,7 @@ void ConfigManipulation::toggle_print_sla_options(DynamicPrintConfig* config)
 
 int ConfigManipulation::show_spiral_mode_settings_dialog(bool is_object_config)
 {
-    wxString msg_text = _(L("Spiral mode only works when wall loops is 1, support is disabled, clumping detection by probing is disabled, top shell layers is 0, sparse infill density is 0, timelapse type is traditional and smoothing wall speed in z direction is false."));
+    wxString msg_text = _(L("Spiral mode only works when wall loops is 1, support is disabled, clumping detection by probing is disabled, top shell layers is 0, sparse infill density is 0, timelapse type is instant, smoothing wall speed in z direction is false, alternate extra wall is disabled and periodic modifier is disabled."));
     auto printer_structure_opt = wxGetApp().preset_bundle->printers.get_edited_preset().config.option<ConfigOptionEnum<PrinterStructure>>("printer_structure");
     if (printer_structure_opt && printer_structure_opt->value == PrinterStructure::psI3) {
         msg_text += _(L(" But machines with I3 structure will not generate timelapse videos."));
@@ -1064,20 +1239,105 @@ int ConfigManipulation::show_spiral_mode_settings_dialog(bool is_object_config)
     return answer;
 }
 
-bool ConfigManipulation::get_temperature_range(DynamicPrintConfig *config, int &range_low, int &range_high)
+static bool build_support_recommended_config(const SupportRecommendedParams &recommended_params,
+                                             DynamicPrintConfig &out_config);
+
+static SupportMaterialProperties support_material_properties_of_slot(int filament_index)
 {
-    bool range_low_exist = false, range_high_exist = false;
-    if (config->has("nozzle_temperature_range_low")) {
-        range_low       = config->opt_int("nozzle_temperature_range_low", (unsigned int) 0);
-        range_low_exist       = true;
-    }
-    if (config->has("nozzle_temperature_range_high")) {
-        range_high       = config->opt_int("nozzle_temperature_range_high", (unsigned int) 0);
-        range_high_exist       = true;
-    }
-    return range_low_exist && range_high_exist;
+    auto &filament_presets = Slic3r::GUI::wxGetApp().preset_bundle->filament_presets;
+    auto &filaments        = Slic3r::GUI::wxGetApp().preset_bundle->filaments;
+
+    if (filament_index < 0 || filament_index >= static_cast<int>(filament_presets.size()))
+        return {};
+
+    Slic3r::Preset* preset = filaments.find_preset(filament_presets[filament_index]);
+    if (!preset) return {};
+
+    const std::string alias = filaments.get_preset_alias(*preset, true);
+    return {
+        support_recommended_material_name(alias.empty() ? preset->name : alias),
+        preset->config.option<Slic3r::ConfigOptionStrings>("filament_type")->values[0],
+        is_soluble_filament(filament_index),
+        is_support_filament(filament_index, true)
+    };
 }
 
+bool query_support_recommended_params_for_combination(int support_filament_index,
+                                                      const std::vector<SupportMaterialProperties> &model_materials,
+                                                      DynamicPrintConfig &out_config,
+                                                      SupportMaterialCombination &out_combination,
+                                                      size_t &out_model_index)
+{
+    const SupportMaterialProperties support_material = support_material_properties_of_slot(support_filament_index);
+    if (support_material.type.empty() || model_materials.empty())
+        return false;
+    const std::string printer_model =
+        Slic3r::GUI::wxGetApp().preset_bundle->printers.get_edited_preset().config.opt_string("printer_model");
+    const SupportMaterialCombination chosen =
+        evaluate_support_material_combination(support_material, model_materials, printer_model, &out_model_index);
+    if (chosen.recommended_params == nullptr || ! build_support_recommended_config(*chosen.recommended_params, out_config))
+        return false;
+    // The zero gaps follow the combined decision, the same one multi-diameter slicing applies: a zero gap of
+    // the chosen entry that not every material shares is left out, and an inherited one is added.
+    for (const auto &[key, zero] : {std::make_pair("support_top_z_distance", chosen.zero_top),
+                                    std::make_pair("support_bottom_z_distance", chosen.zero_bottom)}) {
+        const auto *gap = out_config.option<ConfigOptionFloat>(key);
+        if (zero)
+            out_config.set_key_value(key, new ConfigOptionFloat(0));
+        else if (gap != nullptr && std::abs(gap->value) < EPSILON)
+            out_config.erase(key);
+    }
+    out_combination = chosen;
+    return true;
+}
+
+// 根据支撑材料和主体材料，构建推荐配置到 DynamicPrintConfig
+static bool build_support_recommended_config(const SupportRecommendedParams &recommended_params,
+                                             DynamicPrintConfig &out_config)
+{
+    bool has_valid_param = false;
+    for (const auto &[param_key, value] : recommended_params.params.params) {
+
+        auto opt_def_it = print_config_def.options.find(param_key);
+        if (opt_def_it == print_config_def.options.end()) {
+            BOOST_LOG_TRIVIAL(warning) << "Unknown config option in support recommended params: " << param_key;
+            continue;
+        }
+
+        const ConfigOptionDef& opt_def = opt_def_it->second;
+
+        std::string serialized = std::visit([](auto &&val) -> std::string {
+            using T = std::decay_t<decltype(val)>;
+            if constexpr (std::is_same_v<T, std::string>) {
+                return val;
+            } else if constexpr (std::is_same_v<T, bool>) {
+                return val ? "1" : "0";
+            } else if constexpr (std::is_same_v<T, std::vector<double>>) {
+                std::ostringstream ss;
+                for (size_t i = 0; i < val.size(); ++i) {
+                    if (i > 0) ss << ",";
+                    ss << val[i];
+                }
+                return ss.str();
+            } else {
+                std::ostringstream ss;
+                ss << val;
+                return ss.str();
+            }
+        }, value);
+
+        ConfigOption *opt = opt_def.create_default_option();
+        if (opt && opt->deserialize(serialized)) {
+            out_config.set_key_value(param_key, opt);
+            has_valid_param = true;
+        }else {
+            delete opt;
+            BOOST_LOG_TRIVIAL(warning) << "Failed to deserialize recommended param " << param_key << ": " << serialized;
+        }
+    }
+
+    return has_valid_param;
+}
 
 } // GUI
 } // Slic3r

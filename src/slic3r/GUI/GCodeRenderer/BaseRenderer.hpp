@@ -39,11 +39,14 @@ namespace Slic3r {
                 ColorPrint,
                 FilamentId,
                 LayerTime,
+                AdditionalFanSpeed,
                 // helio
                 ThermalIndexMin,
                 ThermalIndexMax,
                 ThermalIndexMean,
                 // end helio
+                // Preserve existing shader view IDs.
+                Objects,
                 Count
             };
 
@@ -179,9 +182,12 @@ namespace Slic3r {
                 void init_tool_maker(PresetBundle* preset_bundle);
                 void render_sequential_view(uint32_t canvas_width, uint32_t canvas_height, int right_margin);
                 virtual bool load_toolpaths(const GCodeProcessorResult& gcode_result, const BuildVolume& build_volume, const std::vector<BoundingBoxf3>& exclude_bounding_box) = 0;
-                void render_shells();
+                void update_toolpath_outside_state(const GCodeProcessorResult& gcode_result, const BuildVolume& build_volume,
+                    const std::vector<BoundingBoxf3>& exclude_bounding_box, Points&& pts);
+                void render_shells(bool skip_wipe_tower = false);
                 void render_slider(int canvas_width, int canvas_height);
                 virtual void render_legend(float& legend_height, int canvas_width, int canvas_height, int right_margin);
+                void apply_view_type_selection(int view_type_sel, EViewType type);
                 void update_by_mode(ConfigOptionMode mode);
                 void update_thermal_options(bool add);
                 void push_combo_style();
@@ -198,10 +204,24 @@ namespace Slic3r {
                 // end helio
             private:
                 void delete_wipe_tower();
-                void render_legend_color_arr_recommen(float window_padding);
+                void render_legend_color_arr_recommen(float window_padding, bool is_show_left_right_result, float content_width);
+                void render_legend_filament_group_card(float window_padding, float content_width);
 
             protected:
                 bool m_legend_enabled{ true };
+                struct ObjectPreviewRow
+                {
+                    int label_id;
+                    std::string name;
+                    Color color;
+                };
+                struct ObjectPreviewState
+                {
+                    std::vector<ObjectPreviewRow> objects;
+                    float label_min{ 0.0f };
+                    float label_max{ 0.0f };
+                };
+                ObjectPreviewState m_object_preview;
                 float m_legend_height{ 0.0f };
                 size_t m_extruders_count{ 0 };
                 std::vector<ExtrusionRole> m_roles;
@@ -237,7 +257,15 @@ namespace Slic3r {
                 std::vector<ExtruderFilament> m_left_extruder_filament;
                 std::vector<ExtruderFilament> m_right_extruder_filament;
                 size_t m_nozzle_nums{ 0 };
+                bool   m_single_ext_multi_nozzle{ false };
+                bool   m_support_multi_nozzle_diameter{ false };
+                int    m_ams_nozzle_idx{ -1 };
+                int    m_total_nozzle_count{ 1 };
                 bool m_fold{ false };
+                // Multi-nozzle filament table in the ColorPrint legend: compact by default, per-source columns in detail mode.
+                bool m_color_print_detail{ false };
+                // Height of the horizontally scrollable detail table measured on the previous frame; ImGui 1.83 child windows cannot auto-fit their height.
+                float m_color_print_table_height{ 0.0f };
                 std::vector<size_t> m_ssid_to_moveid_map;
                 std::vector<int> m_plater_extruder;
                 //BBS: save m_gcode_result as well
@@ -251,7 +279,7 @@ namespace Slic3r {
                 bool m_only_gcode_in_preview{ false };
                 //BBS
                 Shells            m_shells;
-                const DynamicPrintConfig *m_config;//equal glcanvas3d m_config
+                const DynamicPrintConfig *m_config{ nullptr };//equal glcanvas3d m_config
                 GCodeCheckResult  m_gcode_check_result;
                 FilamentPrintableResult filament_printable_reuslt;
                 ConflictResultOpt m_conflict_result;
@@ -425,6 +453,8 @@ namespace Slic3r {
                 Range feedrate;
                 // Color mapping by fan speed.
                 Range fan_speed;
+                // Color mapping by additional fan speed.
+                Range additional_fan_speed;
                 // Color mapping by volumetric extrusion rate.
                 Range volumetric_rate;
                 // Color mapping by extrusion temperature.
@@ -445,6 +475,7 @@ namespace Slic3r {
                     width.reset();
                     feedrate.reset();
                     fan_speed.reset();
+                    additional_fan_speed.reset();
                     volumetric_rate.reset();
                     temperature.reset();
                     layer_duration.reset(true);

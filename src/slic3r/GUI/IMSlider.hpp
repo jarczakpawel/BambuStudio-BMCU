@@ -6,6 +6,7 @@
 #include <wx/slider.h>
 
 #include <set>
+#include <functional>
 
 class wxMenu;
 struct IMGUI_API ImRect;
@@ -129,6 +130,7 @@ public:
     void set_scale(float scale = 1.0);
     void on_change_color_mode(bool is_dark);
     void set_menu_enable(bool enable = true) { m_menu_enable = enable; }
+    void set_request_canvas_focus(std::function<void()> fn) { m_request_canvas_focus = std::move(fn); }
 
 protected:
     void add_custom_gcode(std::string custom_gcode);
@@ -145,7 +147,7 @@ protected:
     void render_edit_menu(const TickCode& tick); //menu
     void draw_background_and_groove(const ImRect& bg_rect, const ImRect& groove);
     void draw_colored_band(const ImRect& groove, const ImRect& slideable_region);
-    void draw_custom_label_block(const ImVec2 anchor, Type type);
+    void draw_custom_label_block(const ImVec2 anchor, Type type, bool inactive);
     void draw_ticks(const ImRect& slideable_region);
     void draw_tick_on_mouse_position(const ImRect& slideable_region);
     void show_tooltip(const TickCode& tick); //menu
@@ -164,6 +166,9 @@ private:
     int    get_tick_near_point(int v_min, int v_max, const ImVec2& pt, const ImRect& rect);
 
     std::string get_color_for_tool_change_tick(std::set<TickCode>::const_iterator it) const;
+    // Whether the ToolChange ticks take effect. Multi-diameter mode keeps them on the slider, drawn as
+    // inactive, so that their layers stay taken and they come back into effect once the mode is off.
+    bool tool_changes_active() const;
     // Get active extruders for tick.
     // Means one current extruder for not existing tick OR
     // 2 extruders - for existing tick (extruder before ToolChangeCode and extruder of current existing tick)
@@ -184,6 +189,9 @@ private:
 
     SelectedSlider m_selection;
     bool m_is_one_layer       = false;
+    // Span saved when entering one-layer mode, restored on exit.
+    int  m_pre_one_layer_lower  = 0;
+    int  m_pre_one_layer_higher = 0;
     bool m_menu_enable        = true; //menu
     bool m_show_menu          = false; //menu
     bool m_show_custom_gcode_window = false; //menu
@@ -230,6 +238,7 @@ private:
 
     char m_custom_gcode[1024] = { 0 }; //menu
     char m_layer_number[64] = { 0 }; //menu
+    std::function<void()> m_request_canvas_focus;
 };
 
 }

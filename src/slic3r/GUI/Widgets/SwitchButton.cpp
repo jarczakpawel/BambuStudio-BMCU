@@ -6,9 +6,6 @@
 #include "../Utils/MacDarkMode.hpp"
 #include "../Utils/WxFontUtils.hpp"
 #include "../GUI_App.hpp"
-#ifdef __APPLE__
-#include "libslic3r/MacUtils.hpp"
-#endif
 
 #include <wx/dcclient.h>
 #include <wx/dcgraph.h>
@@ -87,10 +84,12 @@ void SwitchButton::Rescale()
 #ifdef __WXOSX__
         dc.SetFont(dc.GetFont().Scaled(scale));
 #endif
+        wxFontMetrics fm = dc.GetFontMetrics();
+        int fmHeight = fm.ascent + fm.descent;
         wxSize textSize[2];
 		{
-			textSize[0] = dc.GetTextExtent(labels[0]);
-			textSize[1] = dc.GetTextExtent(labels[1]);
+			textSize[0] = { dc.GetTextExtent(labels[0]).x, fmHeight };
+			textSize[1] = { dc.GetTextExtent(labels[1]).x, fmHeight };
 		}
 		float fontScale = 0;
 		{
@@ -129,8 +128,10 @@ void SwitchButton::Rescale()
             memdc.SetFont(dc.GetFont());
             if (fontScale) {
                 memdc.SetFont(dc.GetFont().Scaled(fontScale));
-                textSize[0] = memdc.GetTextExtent(labels[0]);
-                textSize[1] = memdc.GetTextExtent(labels[1]);
+                wxFontMetrics fmScaled = memdc.GetFontMetrics();
+                int fmScaledH = fmScaled.ascent + fmScaled.descent;
+                textSize[0] = { memdc.GetTextExtent(labels[0]).x, fmScaledH };
+                textSize[1] = { memdc.GetTextExtent(labels[1]).x, fmScaledH };
 			}
 			auto state = i == 0 ? StateColor::Enabled : (StateColor::Checked | StateColor::Enabled);
             {
@@ -149,17 +150,17 @@ void SwitchButton::Rescale()
             memdc.SetTextForeground(text_color.colorForStates(state ^ StateColor::Checked));
             auto text_y = BS + (thumbSize.y - textSize[0].y) / 2;
 #ifdef __APPLE__
-            if (Slic3r::is_mac_version_15()) {
-                text_y -= FromDIP(2);
-            }
+            /* wx计算文字长宽都是浮点数向下取整
+               macOS系统文字渲染为了抗锯齿效果，会在边缘向外多渲染0.5到1个像素，所以需要向上取整
+               简单方案：+1手动向上取整
+            */
+            text_y -= FromDIP(1);
 #endif
             memdc.DrawText(labels[0], {BS + (thumbSize.x - textSize[0].x) / 2, text_y});
             memdc.SetTextForeground(text_color2.count() == 0 ? text_color.colorForStates(state) : text_color2.colorForStates(state));
             auto text_y_1 = BS + (thumbSize.y - textSize[1].y) / 2;
 #ifdef __APPLE__
-            if (Slic3r::is_mac_version_15()) {
-                text_y_1 -= FromDIP(2);
-            }
+            text_y_1 -= FromDIP(1);
 #endif
             memdc.DrawText(labels[1], {trackSize.x - thumbSize.x - BS + (thumbSize.x - textSize[1].x) / 2, text_y_1});
 			memdc.SelectObject(wxNullBitmap);
@@ -229,6 +230,15 @@ void SwitchBoard::updateState(wxString target)
     Refresh();
 }
 
+void SwitchBoard::SetLabels(const wxString &left, const wxString &right)
+{
+    if (leftLabel == left && rightLabel == right)
+        return;
+    leftLabel  = left;
+    rightLabel = right;
+    Refresh();
+}
+
 void SwitchBoard::paintEvent(wxPaintEvent &evt)
 {
     wxPaintDC dc(this);
@@ -281,8 +291,10 @@ void SwitchBoard::doRender(wxDC &dc)
     dc.SetFont(::Label::Body_13);
     Slic3r::GUI::WxFontUtils::get_suitable_font_size(0.6 * GetSize().GetHeight(), dc);
 
+    wxFontMetrics fm = dc.GetFontMetrics();
+    int fmHeight = fm.ascent + fm.descent;
     auto left_txt_size = dc.GetTextExtent(leftLabel);
-    dc.DrawText(leftLabel, wxPoint((GetSize().x / 2 - left_txt_size.x) / 2, (GetSize().y - left_txt_size.y) / 2));
+    dc.DrawText(leftLabel, wxPoint((GetSize().x / 2 - left_txt_size.x) / 2, (GetSize().y - fmHeight) / 2));
 
 	/*right*/
     if (switch_right) {
@@ -297,7 +309,7 @@ void SwitchBoard::doRender(wxDC &dc)
     } else {
         dc.SetTextForeground(0x333333);
     }
-    dc.DrawText(rightLabel, wxPoint((GetSize().x / 2 - right_txt_size.x) / 2 + GetSize().x / 2, (GetSize().y - right_txt_size.y) / 2));
+    dc.DrawText(rightLabel, wxPoint((GetSize().x / 2 - right_txt_size.x) / 2 + GetSize().x / 2, (GetSize().y - fmHeight) / 2));
 
 }
 
@@ -461,7 +473,8 @@ void CustomToggleButton::doRender(wxDC& dc)
         dc.SetTextForeground(Slic3r::GUI::wxGetApp().dark_mode() ? *wxWHITE:wxColour("#5C5C5C"));
     }
 
-    int textY = (rect.GetHeight() - dc.GetCharHeight()) / 2;
+    wxFontMetrics fm = dc.GetFontMetrics();
+    int textY = (rect.GetHeight() - (fm.ascent + fm.descent)) / 2;
     dc.DrawText(m_label, left, textY);
 }
 void CustomToggleButton::OnSize(wxSizeEvent& event) {
@@ -471,7 +484,7 @@ void CustomToggleButton::OnSize(wxSizeEvent& event) {
 
 // RichTooltipPopup implementation
 RichTooltipPopup::RichTooltipPopup(wxWindow* parent, const wxString& iconName, const wxString& text)
-    : wxPopupTransientWindow(parent, wxBORDER_NONE)
+    : wxPopupWindow(parent, wxBORDER_NONE)
     , m_text(text)
 {
     SetBackgroundColour(wxColour(50, 50, 50));
@@ -526,7 +539,7 @@ void RichTooltipPopup::ShowAtPosition(wxWindow* anchor)
     pos.y += anchorSize.GetHeight() + FromDIP(4);
     
     SetPosition(pos);
-    Popup();
+    Show();
 }
 
 ExpandButton::ExpandButton(wxWindow* parent,  std::string bmp, wxWindowID id, const wxPoint& pos, const wxSize& size)
@@ -559,7 +572,7 @@ ExpandButton::~ExpandButton()
     // Clean up tooltip popup to prevent memory leak
     if (m_tooltip_popup) {
         if (m_tooltip_popup->IsShown()) {
-            m_tooltip_popup->Dismiss();
+            m_tooltip_popup->Hide();
         }
         m_tooltip_popup->Destroy();
         m_tooltip_popup = nullptr;
@@ -590,9 +603,9 @@ void ExpandButton::ShowRichTooltip()
     
     // Clean up any existing popup before creating a new one to prevent memory leaks
     if (m_tooltip_popup) {
-        // Dismiss and destroy the existing popup
+        // Hide and destroy the existing popup
         if (m_tooltip_popup->IsShown()) {
-            m_tooltip_popup->Dismiss();
+            m_tooltip_popup->Hide();
         }
         m_tooltip_popup->Destroy();
         m_tooltip_popup = nullptr;
@@ -606,9 +619,9 @@ void ExpandButton::ShowRichTooltip()
 void ExpandButton::HideRichTooltip()
 {
     if (m_tooltip_popup) {
-        // Dismiss the popup if it's currently shown
+        // Hide the popup if it's currently shown
         if (m_tooltip_popup->IsShown()) {
-            m_tooltip_popup->Dismiss();
+            m_tooltip_popup->Hide();
         }
         // Destroy the popup to prevent memory leak
         m_tooltip_popup->Destroy();
@@ -928,7 +941,7 @@ int MultiSwitchButton::AppendOption(const wxString &option, void *clientData)
     btns.push_back(btn);
 
     if (btns.size() > 1) { sizer->AddSpacer(0); }
-    sizer->Add(btn, 1, wxEXPAND | wxALIGN_CENTER_VERTICAL);
+    sizer->Add(btn, m_fit_options_to_text ? 0 : 1, wxEXPAND | wxALIGN_CENTER_VERTICAL);
     wxSize textSize = btn->GetTextExtent(option);
     wxSize minSize  = wxSize(textSize.x + m_button_padding.x * 2 + 6, -1);
     btn->SetMinSize(minSize);
@@ -987,6 +1000,32 @@ void MultiSwitchButton::SetSelection(int index)
     update_button_styles();
     send_selection_event();
     Refresh();
+}
+
+void MultiSwitchButton::SetFitOptionsToText(bool fit)
+{
+    if (m_fit_options_to_text == fit) return;
+    m_fit_options_to_text = fit;
+
+    for (auto btn : btns) {
+        if (auto *item = sizer->GetItem(btn)) item->SetProportion(fit ? 0 : 1);
+    }
+    InvalidateBestSize();
+    Layout();
+    Refresh();
+}
+
+bool MultiSwitchButton::Enable(bool enable)
+{
+    if (!StaticBox::Enable(enable)) return false;
+
+    for (auto btn : btns) {
+        if (!btn) continue;
+        btn->Enable(enable);
+        btn->SetGrayed(!enable);
+    }
+    update_button_styles();
+    return true;
 }
 
 wxString MultiSwitchButton::GetSelectedText() const

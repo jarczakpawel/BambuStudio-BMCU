@@ -5,12 +5,17 @@
 
 #include "../libslic3r.h"
 
+#include <functional>
+#include <map>
+#include <set>
 #include <utility>
 
 #include <boost/container/small_vector.hpp>
 #include "../FilamentGroup.hpp"
+#include "../FilamentMixer.hpp"
 #include "../ExtrusionEntity.hpp"
 #include "../PrintConfig.hpp"
+#include "../ObjectID.hpp"
 
 namespace Slic3r {
 
@@ -19,6 +24,23 @@ class PrintObject;
 class LayerTools;
 namespace CustomGCode { struct Item; }
 class PrintRegion;
+
+// Automatic support base penalty per 0-based filament of one object, lower is better: 1 TPU while the object
+// prints a rigid filament, 2 a foreign filament unsuitable_as_support_base(). The object's best always ranks 0.
+struct SupportFilamentRanks
+{
+    std::vector<unsigned int> own_filaments;
+    std::vector<int>          base_penalty;
+
+    // The interface only avoids TPU; a penalty 2 filament is never TPU.
+    int penalty(unsigned int filament_id, bool interface_role) const
+    {
+        const int base = filament_id < base_penalty.size() ? base_penalty[filament_id] : 0;
+        return interface_role ? int(base == 1) : base;
+    }
+    bool should_avoid(unsigned int filament_id, bool interface_role) const { return penalty(filament_id, interface_role) > 0; }
+};
+SupportFilamentRanks make_support_filament_ranks(const Print &print, const PrintObject &object);
 
 // Object of this class holds information about whether an extrusion is printed immediately
 // after a toolchange (as part of infill/perimeter wiping) or not. One extrusion can be a part
@@ -106,19 +128,19 @@ private:
 struct FilamentChangeStats
 {
     int filament_flush_weight{0};
+    int flush_filament_change_count {0};
     int filament_change_count{0};
-    int extruder_change_count{0};
 
     void clear(){
         filament_flush_weight = 0;
         filament_change_count = 0;
-        extruder_change_count = 0;
+        flush_filament_change_count = 0;
     }
 
     FilamentChangeStats& operator+=(const FilamentChangeStats& other) {
         this->filament_flush_weight += other.filament_flush_weight;
         this->filament_change_count += other.filament_change_count;
-        this->extruder_change_count += other.extruder_change_count;
+        this->flush_filament_change_count += other.flush_filament_change_count;
         return *this;
     }
 
@@ -126,12 +148,35 @@ struct FilamentChangeStats
         FilamentChangeStats ret;
         ret.filament_flush_weight = this->filament_flush_weight + other.filament_flush_weight;
         ret.filament_change_count = this->filament_change_count + other.filament_change_count;
-        ret.extruder_change_count = this->extruder_change_count + other.extruder_change_count;
+        ret.flush_filament_change_count = this->flush_filament_change_count + other.flush_filament_change_count;
         return ret;
     }
 
 };
 
+
+namespace GroupReorder
+{
+using FlushMatrix = std::vector<std::vector<float>>;
+
+std::vector<MultiNozzleUtils::NozzleInfo>      build_default_nozzle_list(const PrintConfig &config, size_t extruder_nums);
+std::vector<MultiNozzleUtils::NozzleGroupInfo> build_nozzle_groups(const PrintConfig &config, size_t extruder_nums);
+
+// 分组相关的函数
+std::vector<FlushMatrix> prepare_flush_matrices(const PrintConfig &print_config);
+
+FilamentGroupContext build_filament_group_context(Print                                           *print,
+                                                  const std::vector<std::vector<unsigned int>>    &layer_filaments,
+                                                  const std::vector<std::set<int>>                &physical_unprintables,
+                                                  const std::vector<std::set<int>>                &geometric_unprintables,
+                                                  const std::map<int, std::set<NozzleVolumeType>> &unprintable_volumes,
+                                                  FilamentMapMode                                  mode,
+                                                  const std::unordered_map<int, int>              &nozzle_status = {});
+
+std::function<bool(int, std::vector<int> &)> create_custom_seq_function(const PrintConfig               &print_config,
+                                                                        bool                             include_first_layer,
+                                                                        const std::vector<unsigned int> &first_layer_filaments = {});
+} // namespace GroupReorder
 
 class LayerTools
 {
@@ -152,6 +197,12 @@ public:
     unsigned int solid_infill_filament(const PrintRegion &region) const;
 	// Returns a zero based extruder this eec should be printed with, according to PrintRegion config or extruder_override if overriden.
 	unsigned int extruder(const ExtrusionEntityCollection &extrusions, const PrintRegion &region) const;
+	// The same decision as extruder(), but as the 1-based filament slot the region config names, where
+	// 0 still means "don't care". extruder() folds that 0 onto filament 1 on its way to a zero based
+	// index, so anything registering slots into LayerTools::extruders has to read them from here.
+	unsigned int filament_slot(const ExtrusionEntityCollection &extrusions, const PrintRegion &region) const;
+	// filament_slot() without extruder_override: the slot the region config assigns to these extrusions by role.
+	static unsigned int filament_slot_by_role(const ExtrusionEntityCollection &extrusions, const PrintRegionConfig &config);
 
     coordf_t 					print_z	= 0.;
     bool 						has_object = false;
@@ -174,6 +225,65 @@ public:
     coordf_t 					wipe_tower_layer_height = 0.;
     // Custom G-code (color change, extruder switch, pause) to be performed before this layer starts to print.
     const CustomGCode::Item    *custom_gcode = nullptr;
+
+    // 0-based mixed filament slot → 0-based resolved physical filament for this layer.
+    // Populated by ToolOrdering::resolve_mixed_filaments(). Empty when no mixed filaments.
+    std::map<unsigned int, unsigned int> mixed_filament_resolution;
+
+    unsigned int resolve_mixed(unsigned int filament_0based) const {
+        auto it = mixed_filament_resolution.find(filament_0based);
+        return (it != mixed_filament_resolution.end()) ? it->second : filament_0based;
+    }
+
+    struct MixedSubLayerGroup {
+        unsigned int              mixed_slot_0based;
+        std::vector<unsigned int> components_0based;
+        std::vector<double>       sub_heights;       // per-component, sum ≈ layer_height
+        double                    layer_height = 0.;  // the actual lh used to compute sub_heights
+        bool                      is_gradient = false;
+        int                       gradient_first_sorted_idx = 0; // index of "first" config component after sorting
+
+        struct ObjectGradient {
+            size_t        total_layers;
+            size_t        current_idx;
+            double        gradient_start;
+            double        gradient_end;
+            GradientCurve curve;    // empty -> linear fallback (start, end); non-empty wins
+        };
+        std::map<const PrintObject*, ObjectGradient> per_object_gradient;
+
+        // Per-volume gradient: same metadata layout as ObjectGradient but keyed by
+        // (PrintObject*, ModelVolume id). Populated only when filament_mixed_gradient_per_part is
+        // enabled for this slot AND the corresponding ModelObject contains >=2 model-part volumes
+        // using this slot. When non-empty for a given (PrintObject*), GCode emission takes the
+        // per-volume path for tagged regions; untagged regions (modifier/painted/fuzzy_skin) still
+        // use per_object_gradient. Both maps are populated in parallel to keep run states correct.
+        struct VolumeKey {
+            const PrintObject* obj;
+            ObjectID           volume_id;
+            bool operator<(const VolumeKey &o) const {
+                if (obj != o.obj) return std::less<const PrintObject*>{}(obj, o.obj);
+                return volume_id < o.volume_id;
+            }
+            bool operator==(const VolumeKey &o) const {
+                return obj == o.obj && volume_id == o.volume_id;
+            }
+        };
+        using VolumeGradient = ObjectGradient;
+        std::map<VolumeKey, VolumeGradient> per_volume_gradient;
+    };
+    std::vector<MixedSubLayerGroup> mixed_sub_layer_groups;
+
+    const MixedSubLayerGroup* mixed_group_by_slot(unsigned int slot_id) const {
+        for (const auto &g : mixed_sub_layer_groups)
+            if (g.mixed_slot_0based == slot_id)
+                return &g;
+        return nullptr;
+    }
+
+    bool is_mixed_slot(unsigned int slot_id) const {
+        return mixed_group_by_slot(slot_id) != nullptr;
+    }
 
     WipingExtrusions& wiping_extrusions() {
         m_wiping_extrusions.set_layer_tools_ptr(this);
@@ -214,6 +324,8 @@ public:
         m_stats_by_single_extruder.clear();
         m_stats_by_multi_extruder_best.clear();
         m_stats_by_multi_extruder_curr.clear();
+        m_bed_contact_filaments.clear();
+        m_support_fallback_requests.clear();
     }
 
     // Only valid for non-sequential print:
@@ -231,6 +343,19 @@ public:
     // For a multi-material print, the printing extruders are ordered in the order they shall be primed.
     const std::vector<unsigned int>& all_extruders() const { return m_all_printing_extruders; }
 
+    // 0-based mixed (virtual) filament slots that actually appeared in layer tools before
+    // resolve_mixed_filaments() expanded them to physical components. Empty when unused.
+    const std::vector<unsigned int>& used_mixed_filaments() const { return m_used_mixed_filaments; }
+
+    // 0-based physical filament slots used directly (not via mixed virtual slots) before
+    // resolve_mixed_filaments() expanded mixed slots to their components.
+    const std::vector<unsigned int> &directly_used_filaments() const { return m_directly_used_filaments; }
+
+    // 0-based filaments that extrude onto the bed: the first print layer plus every multi-diameter first band,
+    // which is extruded on its group top above the first print layer yet rests on the bed. Mixed slots are
+    // resolved to their components, so this is only valid after sort_and_build_data().
+    std::vector<unsigned int> first_layer_extruders() const;
+
     // Find LayerTools with the closest print_z.
     const LayerTools&	tools_for_layer(coordf_t print_z) const;
     LayerTools&			tools_for_layer(coordf_t print_z) { return const_cast<LayerTools&>(std::as_const(*this).tools_for_layer(print_z)); }
@@ -241,25 +366,66 @@ public:
     std::vector<LayerTools>::const_iterator end()   const { return m_layer_tools.end(); }
     bool 				empty()       const { return m_layer_tools.empty(); }
     std::vector<LayerTools>& layer_tools() { return m_layer_tools; }
+    const std::vector<LayerTools>          &layer_tools() const { return m_layer_tools; }
     bool 				has_wipe_tower() const { return ! m_layer_tools.empty() && m_first_printing_extruder != (unsigned int)-1 && m_layer_tools.front().has_wipe_tower; }
+    // Give the first tower layer a filament when nothing else prints on it, so that GCode::process_layer
+    // emits the foundation planned there. Only call it once that foundation is known to be emitted, and pass
+    // the filament the tower planned it with: G-code export replays that result with the layer's filament.
+    void                seed_first_tower_layer(unsigned int filament);
 
-    int                 get_most_used_extruder() const { return most_used_extruder; }
+    int                 get_most_used_extruder() const { return m_most_used_extruder; }
+    const MultiNozzleUtils::LayeredNozzleGroupResult &get_layered_nozzle_group_result() const { return m_nozzle_group_result; }
     /*
     * called in single extruder mode, the value in map are all 0
     * called in dual extruder mode, the value in map will be 0 or 1
     * 0 based group id
     */
 
-    static MultiNozzleUtils::MultiNozzleGroupResult get_recommended_filament_maps(Print                                           *print,
+    static MultiNozzleUtils::LayeredNozzleGroupResult get_recommended_filament_maps(Print                                           *print,
                                                                                   const std::vector<std::vector<unsigned int>>    &layer_filaments,
                                                                                   const FilamentMapMode                            mode,
                                                                                   const std::vector<std::set<int>>                &physical_unprintables,
                                                                                   const std::vector<std::set<int>>                &geometric_unprintables,
-                                                                                  const std::map<int, std::set<NozzleVolumeType>> &unprintable_volumes);
+                                                                                  const std::map<int, std::set<NozzleVolumeType>> &unprintable_volumes,
+                                                                                  const std::unordered_map<int, int>& nozzle_status = {});
+
+    struct LayerData{
+        std::vector<std::vector<unsigned int>> layer_filaments;
+        std::vector<unsigned int> used_filaments;
+        std::vector<std::set<int>> physical_unprintables;
+        std::vector<std::set<int>> geometric_unprintables;
+        std::map<int, std::set<NozzleVolumeType>> filament_unprintable_volumes;
+    };
+
+    struct OrderingContext{
+        std::vector<unsigned int> filament_lists;
+        std::function<bool(int,std::vector<int>&)> get_custom_seq;
+        bool support_multi_nozzle;
+        bool support_dynamic_map;
+    };
+
+    LayerData collect_layer_and_unprintable_data();
+    OrderingContext prepare_ordering_context(const PrintConfig& print_config, bool reorder_first_layer);
+
+    std::vector<std::vector<unsigned int>> execute_filament_ordering(
+        const PrintConfig* print_config,
+        const MultiNozzleUtils::LayeredNozzleGroupResult& grouping_result,
+        const LayerData& layer_data,
+        const OrderingContext& ordering_contex,
+        const std::vector<FlushMatrix>& nozzle_flush_mtx
+    );
+
+    void calculate_and_store_statistics(
+        const PrintConfig& print_config,
+        const MultiNozzleUtils::LayeredNozzleGroupResult& grouping_result,
+        const LayerData& layer_data,
+        const OrderingContext& ordering_context,
+        const std::vector<FlushMatrix>& nozzle_flush_mtx,
+        const std::vector<std::vector<unsigned int>>& filament_sequences);
+
 
     // should be called after doing reorder
-    FilamentChangeStats get_filament_change_stats(FilamentChangeMode mode);
-    void                cal_most_used_extruder(const PrintConfig &config);
+    FilamentChangeStats get_filament_change_stats(FilamentChangeMode mode) const;
     float               cal_max_additional_fan(const PrintConfig &config);
     bool                cal_non_support_filaments(const PrintConfig &config,
                                                   unsigned int &     first_non_support_filament,
@@ -268,13 +434,20 @@ public:
 
     bool                has_non_support_filament(const PrintConfig &config);
 
+    const MultiNozzleUtils::NozzleStatusRecorder& get_nozzle_status() const { return m_nozzle_status; }
+    void set_nozzle_status(const MultiNozzleUtils::NozzleStatusRecorder& status) { m_initial_nozzle_status = status; m_nozzle_status = status; }
+
 private:
+    void                calc_most_used_extruder(const PrintConfig &config);
     void				initialize_layers(std::vector<coordf_t> &zs);
     void 				collect_extruders(const PrintObject &object, const std::vector<std::pair<double, unsigned int>> &per_layer_extruder_switches);
+    void                add_support_fallback_filaments();
     void 				fill_wipe_tower_partitions(const PrintConfig &config, coordf_t object_bottom_z, coordf_t max_layer_height);
     void                mark_skirt_layers(const PrintConfig &config, coordf_t max_layer_height);
     void 				collect_extruder_statistics(bool prime_multi_material);
     void                reorder_extruders_for_minimum_flush_volume(bool reorder_first_layer);
+    void                resolve_mixed_filaments(const PrintConfig &config);
+    void                enforce_mixed_component_order();
 
     // BBS
     std::vector<unsigned int> generate_first_layer_tool_order(const Print& print);
@@ -288,6 +461,52 @@ private:
     // All extruders, which extrude some material over m_layer_tools.
     std::vector<unsigned int>  m_all_printing_extruders;
     const PrintConfig*         m_print_config_ptr = nullptr;
+
+    // Per-object gradient tracking: slot(0-based) -> PrintObject* -> list of layer indices
+    // where that object uses the slot. Populated by collect_extruders, consumed by resolve_mixed_filaments.
+    std::map<unsigned int, std::map<const PrintObject*, std::vector<size_t>>> m_mixed_object_layers;
+
+    // Logical layer or adaptive-band height for each mixed slot and LayerTools index.
+    // This is intentionally independent of role-specific extrusion flow heights.
+    std::map<unsigned int, std::map<size_t, double>> m_mixed_layer_heights;
+
+    // 0-based mixed slots actually present in any LayerTools::extruders before resolution.
+    std::vector<unsigned int> m_used_mixed_filaments;
+    // 0-based physical slots used directly before mixed slots are expanded to components.
+    std::vector<unsigned int> m_directly_used_filaments;
+    // (print_z, 1-based slot) of extrusions whose height reaches down to the bed. Keyed by print_z
+    // because wipe tower partitioning inserts layers and shifts indices. Mixed slots stay unresolved here.
+    std::vector<std::pair<coordf_t, unsigned int>> m_bed_contact_filaments;
+    // Automatic support layers that may need a filament of their object, resolved once all objects are collected.
+    struct SupportFallbackRequest
+    {
+        size_t             layer_idx;
+        const PrintObject *object;
+        coordf_t           height;
+        bool               is_interface;
+        // 1-based fixed interface filament the base stays off, 0 if the interface is automatic.
+        unsigned int       fixed_interface;
+    };
+    std::vector<SupportFallbackRequest> m_support_fallback_requests;
+
+    // All layer indices (in m_layer_tools) where each object has actual extrusion.
+    // Used by gradient run detection to distinguish real gaps from layers belonging
+    // only to another object or empty grid layers swallowed by adaptive merging.
+    std::map<const PrintObject*, std::vector<size_t>> m_object_all_layer_indices;
+
+    // Layer indices where a mixed slot's region is swallowed by its own adaptive band: the slot is
+    // still printed there, by the group top above. Another nozzle may emit its own group top on such a
+    // layer, so these must not count as gradient gaps. slot(0-based) -> PrintObject* / volume -> layers.
+    std::map<unsigned int, std::map<const PrintObject*, std::set<size_t>>> m_mixed_swallowed_layers;
+    std::map<unsigned int, std::map<LayerTools::MixedSubLayerGroup::VolumeKey, std::set<size_t>>> m_gradient_volume_swallowed_layers;
+
+    // Per-volume gradient tracking: slot(0-based) -> (PrintObject*, ModelVolume id) -> list of
+    // layer indices where the given volume contributes to the slot. Populated by collect_extruders
+    // alongside m_mixed_object_layers when per_part gradient is enabled for the slot AND the
+    // ModelObject has >=2 model-part volumes using the slot. Empty for all other configurations,
+    // which keeps every legacy per-object code path bit-identical (loops over an empty map are
+    // no-ops; downstream emission falls through to the per-object branch).
+    std::map<unsigned int, std::map<LayerTools::MixedSubLayerGroup::VolumeKey, std::vector<size_t>>> m_gradient_volume_layers;
     const PrintObject*         m_print_object_ptr = nullptr;
     Print*                     m_print;
     bool                       m_sorted = false;
@@ -295,9 +514,24 @@ private:
     FilamentChangeStats        m_stats_by_single_extruder;
     FilamentChangeStats        m_stats_by_multi_extruder_curr;
     FilamentChangeStats        m_stats_by_multi_extruder_best;
+    MultiNozzleUtils::LayeredNozzleGroupResult m_nozzle_group_result;
+    MultiNozzleUtils::NozzleStatusRecorder m_initial_nozzle_status;  // 本 object 开始时的喷嘴状态
+    MultiNozzleUtils::NozzleStatusRecorder m_nozzle_status;          // 本 object 结束后的喷嘴状态
 
-    int                        most_used_extruder;
+    int               m_most_used_extruder;
 };
+
+class SupportLayer;
+
+struct SupportLayerFilaments
+{
+    unsigned int support;
+    unsigned int support_interface;
+};
+// Filaments GCode::process_layer prints the base and the interface of one support layer with. support_layer is
+// null for a Z the object has no support layer at; fallback_height then stands in for its height.
+SupportLayerFilaments support_layer_filaments(const Print &print, const PrintObject &object, LayerTools &layer_tools,
+                                              const SupportLayer *support_layer, coordf_t fallback_height);
 
 } // namespace SLic3r
 
