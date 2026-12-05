@@ -2261,7 +2261,7 @@ void BMCUSettingsPanel::SyncProjectFilament(int tool, bool force)
                 std::to_string(slot + 1) + " (T" + std::to_string(tool) + ")";
             if (sent)
                 wxGetApp().plater()->get_notification_manager()->push_notification(
-                    label + ": profile sent to printer; BMCU acknowledgement unavailable.");
+                    label + ": " + _L("Profile submitted to printer; BMCU acknowledgement unavailable.").ToStdString());
             else
                 wxGetApp().plater()->get_notification_manager()->push_plater_warning_notification(
                     label + ": " + message);

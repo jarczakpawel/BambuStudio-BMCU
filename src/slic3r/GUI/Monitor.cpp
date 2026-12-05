@@ -352,7 +352,7 @@ void MonitorPanel::init_tabpanel()
         m_tabpanel->AddPage(m_hms_panel, _L("Assistant(HMS)"),    "", false);
 
         m_bmcu_panel = new BMCUSettingsPanel(m_tabpanel);
-        m_tabpanel->AddPage(m_bmcu_panel, "BMCU-EXT", "", false);
+        m_bmcu_panel->Hide();
     }
 
     m_initialized = true;
@@ -556,6 +556,22 @@ void MonitorPanel::update_all()
     Slic3r::DeviceManager* dev = Slic3r::GUI::wxGetApp().getDeviceManager();
     if (!dev) return;
     obj = dev->get_selected_machine();
+    if (m_bmcu_panel) {
+        size_t bmcu_index = m_tabpanel->GetPageCount();
+        for (size_t i = 0; i < m_tabpanel->GetPageCount(); ++i)
+            if (m_tabpanel->GetPage(i) == m_bmcu_panel) {
+                bmcu_index = i;
+                break;
+            }
+        const bool supported = obj && m_agent && !obj->printer_type.empty();
+        if (supported && bmcu_index == m_tabpanel->GetPageCount())
+            m_tabpanel->AddPage(m_bmcu_panel, "BMCU-EXT", "", false);
+        else if (!supported && bmcu_index != m_tabpanel->GetPageCount()) {
+            m_tabpanel->RemovePage(bmcu_index);
+            m_bmcu_panel->Hide();
+            m_bmcu_panel->SetPrinter(std::string(), false);
+        }
+    }
 
     if (!obj) {
         show_status((int)MONITOR_NO_PRINTER);

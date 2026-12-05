@@ -202,7 +202,7 @@ jobs:
         if: inputs.os == 'ubuntu-22.04' || inputs.os == 'ubuntu-24.04' || inputs.os == 'ubuntu-26.04'
         shell: bash
         run: |
-          ./BuildLinux.sh -isfr
+          ./BuildLinux.sh -isfr -t 0 -y Release
           mv -n ./build/BambuStudio_ubu64.AppImage ./build/Bambu_Studio_${{inputs.os}}_${{ env.ver }}.AppImage
 
       # - name: Build orca_custom_preset_tests

@@ -26761,3 +26761,6 @@ msgstr "Nie udało się wygenerować archiwum 3MF dla testu BMCU-EXT."
 
 msgid "Cannot create BMCU-EXT test directory or temporary file."
 msgstr "Nie można utworzyć katalogu ani pliku tymczasowego testu BMCU-EXT."
+
+msgid "Profile submitted to printer; BMCU acknowledgement unavailable."
+msgstr "Wysłano profil do drukarki. Brak potwierdzenia z BMCU."
