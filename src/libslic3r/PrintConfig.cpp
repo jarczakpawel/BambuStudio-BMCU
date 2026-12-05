@@ -7073,6 +7073,10 @@ void PrintConfigDef::init_fff_params()
     def->mode = comAdvanced;
     def->set_default_value(new ConfigOptionBool(false));
 
+    def = this->add("bmcu_ext_runtime", coString);
+    def->mode = comDevelop;
+    def->set_default_value(new ConfigOptionString());
+
     def = this->add("change_filament_gcode", coString);
     def->label = L("Change filament G-code");
     def->tooltip = L("This gcode is inserted when change filament, including T command to trigger tool change");

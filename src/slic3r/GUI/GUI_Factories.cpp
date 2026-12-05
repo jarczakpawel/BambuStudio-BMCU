@@ -3,6 +3,7 @@
 #include "libslic3r/Model.hpp"
 
 #include "GUI_Factories.hpp"
+#include "BMCUSettingsPanel.hpp"
 #include "GUI_ObjectList.hpp"
 #include "GUI_App.hpp"
 #include "I18N.hpp"
@@ -1523,6 +1524,26 @@ void MenuFactory::create_filament_action_menu(wxMenu* menu, int active_filament_
                 plater()->sidebar().delete_filament(kSidebarContextMenuFilamentId);
         }, "", nullptr, []() { return true; }, nullptr);
     delete_item->Enable(plater() && plater()->sidebar().combos_filament().size() > 1);
+
+    if (active_filament_menu_id >= 0) {
+        const auto channels = BMCUSettingsPanel::AvailableChannels();
+        const auto assigned = std::find_if(channels.begin(), channels.end(), [active_filament_menu_id](const auto& channel) {
+            return channel.tool == active_filament_menu_id;
+        });
+        if (assigned != channels.end()) {
+            auto* bmcu = new wxMenu();
+            append_menu_item(bmcu, wxID_ANY, _L("DM Load"), "",
+                [active_filament_menu_id](wxCommandEvent&) {
+                    BMCUSettingsPanel::SendProjectMotion(active_filament_menu_id, 10);
+                }, "", nullptr, [] { return true; }, nullptr);
+            append_menu_item(bmcu, wxID_ANY, _L("Full Retract"), "",
+                [active_filament_menu_id](wxCommandEvent&) {
+                    BMCUSettingsPanel::SendProjectMotion(active_filament_menu_id, 13);
+                }, "", nullptr, [] { return true; }, nullptr);
+            append_submenu(menu, bmcu, wxID_ANY, "BMCU-EXT", "", "",
+                [] { return true; }, nullptr);
+        }
+    }
 
     wxMenu* sub_menu = new wxMenu();
     std::vector<wxBitmap*> icons = get_extruder_color_icons(true);

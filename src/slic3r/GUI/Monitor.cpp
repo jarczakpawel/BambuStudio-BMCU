@@ -30,6 +30,7 @@
 #include "MediaPlayCtrl.h"
 #include "MediaFilePanel.h"
 #include "DeviceWeb/DeviceWebHost.hpp"
+#include "BMCUSettingsPanel.hpp"
 #include "Plater.hpp"
 #include "BindDialog.hpp"
 
@@ -288,6 +289,13 @@ void MonitorPanel::init_tabpanel()
         }
         page->SetFocus();
         update_all();
+        if (m_bmcu_panel && page == m_bmcu_panel) {
+            auto* manager = wxGetApp().getDeviceManager();
+            auto* selected = manager ? manager->get_selected_machine() : nullptr;
+            const bool supported = selected && wxGetApp().getAgent();
+            m_bmcu_panel->SetPrinter(supported ? selected->get_dev_id() : std::string(), supported);
+            m_bmcu_panel->Reload();
+        }
         if (page == m_print_queue_panel) {
             m_print_queue_panel->NavigateTo("/device_page/print_queue", true);
             update_print_queue_device(obj);
@@ -342,6 +350,9 @@ void MonitorPanel::init_tabpanel()
 
         m_hms_panel = new HMSPanel(m_tabpanel);
         m_tabpanel->AddPage(m_hms_panel, _L("Assistant(HMS)"),    "", false);
+
+        m_bmcu_panel = new BMCUSettingsPanel(m_tabpanel);
+        m_tabpanel->AddPage(m_bmcu_panel, "BMCU-EXT", "", false);
     }
 
     m_initialized = true;
@@ -387,6 +398,7 @@ void MonitorPanel::on_sys_color_changed()
         return;
     if (m_status_info_panel)
         m_status_info_panel->on_sys_color_changed();
+    if (m_bmcu_panel) m_bmcu_panel->Reload();
     if (m_upgrade_panel)
         m_upgrade_panel->on_sys_color_changed();
     if (m_media_file_panel)
@@ -601,6 +613,8 @@ void MonitorPanel::update_all()
     } else if (current_page == m_media_file_panel) {
         if (m_media_file_panel)
             m_media_file_panel->UpdateByObj(obj);
+    } else if (current_page == m_bmcu_panel && m_bmcu_panel) {
+        m_bmcu_panel->SetPrinter(obj->get_dev_id(), true);
     }
 
     if (m_hms_panel &&

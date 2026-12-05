@@ -1,6 +1,9 @@
 #include "libslic3r.h"
 #include "I18N.hpp"
 #include "GCode.hpp"
+#include "BMCUMotion.hpp"
+#include <nlohmann/json.hpp>
+#include <charconv>
 #include "Exception.hpp"
 #include "ExtrusionEntity.hpp"
 #include "EdgeGrid.hpp"
@@ -889,7 +892,12 @@ static std::vector<Vec2d> get_path_of_change_filament(const Print& print)
 
         // Process the custom change_filament_gcode. If it is empty, provide a simple Tn command to change the filament.
         // Otherwise, leave control to the user completely.
-        std::string change_filament_gcode = gcodegen.config().change_filament_gcode.value;
+        const int bmcu_previous_filament = gcodegen.writer().filament() ?
+            int(gcodegen.writer().filament()->id()) : -1;
+        const bool bmcu_incoming = gcodegen.bmcu_has_tool(new_filament_id);
+        const bool bmcu_outgoing = gcodegen.bmcu_has_tool(bmcu_previous_filament);
+        std::string change_filament_gcode = bmcu_incoming ? std::string() :
+            gcodegen.config().change_filament_gcode.value;
 
         bool is_used_travel_avoid_perimeter = gcodegen.m_config.prime_tower_skip_points.value;
         if (is_nozzle_change && !tcr.nozzle_change_result.is_extruder_change) is_used_travel_avoid_perimeter = false;
@@ -1150,10 +1158,29 @@ static std::vector<Vec2d> get_path_of_change_filament(const Print& print)
             need_travel_after_change_filament_gcode = true;
         }
 
+        if ((bmcu_incoming || bmcu_outgoing) && new_filament_id >= 0 &&
+            bmcu_previous_filament != new_filament_id && tcr.is_tool_change) {
+            const size_t filament_config = gcodegen.get_filament_config_index(new_filament_id);
+            const int temp = gcodegen.m_config.nozzle_temperature.get_at(filament_config);
+            const double diameter = gcodegen.m_config.filament_diameter.get_at(filament_config);
+            const double area = M_PI * diameter * diameter / 4.0;
+            const double volume = tcr.purge_volume < EPSILON ? 0.0 : std::max(tcr.purge_volume, g_min_purge_volume);
+            const double bmcu_purge_length = area > 0.0 ? volume / area : 0.0;
+            toolchange_gcode_str = gcodegen.bmcu_transition(bmcu_previous_filament, new_filament_id, temp, bmcu_purge_length) + toolchange_gcode_str;
+            need_travel_after_change_filament_gcode = true;
+            gcodegen.writer().set_current_position_clear(false);
+            double last_z = 0;
+            if (GCodeProcessor::get_last_z_from_gcode(toolchange_gcode_str, last_z)) {
+                Vec3d pos = gcodegen.writer().get_position();
+                pos(2) = last_z;
+                gcodegen.writer().set_position(pos);
+            }
+        }
+
         std::string toolchange_command;
         if (tcr.priming || (new_filament_id >= 0 && gcodegen.writer().need_toolchange(new_filament_id)))
             toolchange_command = gcodegen.writer().toolchange(new_filament_id, group_result->get_nozzle_id(new_filament_id));
-        if (!custom_gcode_changes_tool(toolchange_gcode_str, gcodegen.writer().toolchange_prefix(), new_filament_id))
+        if (!bmcu_incoming && !custom_gcode_changes_tool(toolchange_gcode_str, gcodegen.writer().toolchange_prefix(), new_filament_id))
             toolchange_gcode_str += toolchange_command;
         else {
             // We have informed the m_writer about the current extruder_id, we can ignore the generated G-code.
@@ -3211,6 +3238,72 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
     update_placeholder_parser_with_variant_params();
 
     std::string machine_start_gcode = this->placeholder_parser_process("machine_start_gcode", print.config().machine_start_gcode.value, initial_extruder_id);
+    if (!m_bmcu_tools.empty()) {
+        int start_filament = -1;
+        std::string end_token;
+        size_t begin = std::string::npos;
+        size_t end = std::string::npos;
+        size_t pos = 0;
+        while (pos < machine_start_gcode.size()) {
+            const size_t newline = machine_start_gcode.find('\n', pos);
+            const size_t line_end = newline == std::string::npos ? machine_start_gcode.size() : newline;
+            const size_t first = machine_start_gcode.find_first_not_of(" \t\r", pos);
+            if (first != std::string::npos && first < line_end) {
+                const size_t token_end = machine_start_gcode.find_first_of(" \t\r", first);
+                const std::string token = machine_start_gcode.substr(first,
+                    token_end == std::string::npos || token_end > line_end ? line_end - first : token_end - first);
+                if (begin == std::string::npos && token == "M620" &&
+                    machine_start_gcode.compare(first, 6, "M620 S") == 0) {
+                    const size_t slot_start = first + 6;
+                    const size_t suffix = machine_start_gcode.find('A', slot_start);
+                    if (suffix != std::string::npos && suffix < line_end) {
+                        int filament = -1;
+                        const auto parsed = std::from_chars(machine_start_gcode.data() + slot_start,
+                            machine_start_gcode.data() + suffix, filament);
+                        if (parsed.ec == std::errc{} && parsed.ptr == machine_start_gcode.data() + suffix) {
+                            if (bmcu_has_tool(filament)) {
+                                start_filament = filament;
+                                end_token = "M621 S" + std::to_string(filament) + "A";
+                                begin = pos;
+                            } else break;
+                        }
+                    }
+                } else if (begin != std::string::npos && token == "M621" &&
+                    machine_start_gcode.compare(first, end_token.size(), end_token) == 0) {
+                    end = newline == std::string::npos ? machine_start_gcode.size() : newline + 1;
+                    break;
+                }
+            }
+            if (newline == std::string::npos) break;
+            pos = newline + 1;
+        }
+        if (begin != std::string::npos && end == std::string::npos)
+            throw Slic3r::RuntimeError("BMCU-EXT: Initial AMS load block missing from printer start G-code");
+        size_t after = end;
+        while (after < machine_start_gcode.size()) {
+            const size_t newline = machine_start_gcode.find('\n', after);
+            const size_t line_end = newline == std::string::npos ? machine_start_gcode.size() : newline;
+            const size_t first = machine_start_gcode.find_first_not_of(" \t\r", after);
+            if (first == std::string::npos || first >= line_end) break;
+            if (machine_start_gcode.compare(first, 6, "M620.1") != 0) break;
+            end = newline == std::string::npos ? machine_start_gcode.size() : newline + 1;
+            after = end;
+        }
+        if (begin != std::string::npos) {
+            const int temperature = m_config.nozzle_temperature_initial_layer.get_at(
+                get_filament_config_index(start_filament));
+            machine_start_gcode.replace(begin, end - begin,
+                bmcu_command(start_filament, true, temperature));
+        } else if (bmcu_has_tool(int(initial_non_support_extruder_id))) {
+            if (machine_start_gcode.find("M620 S") != std::string::npos)
+                throw Slic3r::RuntimeError("BMCU-EXT: Cannot replace the initial AMS load block in printer start G-code");
+            if (!machine_start_gcode.empty() && machine_start_gcode.back() != '\n')
+                machine_start_gcode += '\n';
+            machine_start_gcode += bmcu_command(int(initial_non_support_extruder_id), true,
+                m_config.nozzle_temperature_initial_layer.get_at(
+                    get_filament_config_index(int(initial_non_support_extruder_id))));
+        }
+    }
     if (print.config().gcode_flavor != gcfKlipper) {
         // Set bed temperature if the start G-code does not contain any bed temp control G-codes.
         this->_print_first_layer_bed_temperature(file, print, machine_start_gcode, initial_extruder_id, true);
@@ -3229,6 +3322,15 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
     file.write_format(";%s%s\n", GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Role).c_str(), ExtrusionEntity::role_to_string(erCustom).c_str());
 
     // Write the custom start G-code
+    if (!m_bmcu_tools.empty()) {
+        std::vector<int> profile_tools;
+        profile_tools.reserve(m_bmcu_tools.size());
+        for (const auto& entry : m_bmcu_tools)
+            if (!entry.second.profile.empty()) profile_tools.push_back(entry.first);
+        std::sort(profile_tools.begin(), profile_tools.end());
+        for (int tool : profile_tools)
+            file.writeln(m_bmcu_tools.at(tool).profile);
+    }
     file.writeln(machine_start_gcode);
     //BBS: mark machine start gcode
     file.write_format(";%s\n", GCodeProcessor::reserved_tag(GCodeProcessor::ETags::MachineStartGCodeEnd).c_str());
@@ -3655,7 +3757,25 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
                 file.writeln(this->placeholder_parser_process("filament_end_gcode", end_gcode, extruder_id, &config));
             }
         }
-        file.writeln(this->placeholder_parser_process("machine_end_gcode", print.config().machine_end_gcode, m_writer.filament()->id(), &config));
+        const int last_filament = m_writer.filament() ? int(m_writer.filament()->id()) : -1;
+        const int last_bmcu = m_bmcu_loaded_tool;
+        if (last_bmcu >= 0)
+            file.write(bmcu_command(last_bmcu, false,
+                m_config.nozzle_temperature.get_at(get_filament_config_index(last_bmcu))));
+        std::string machine_end = this->placeholder_parser_process("machine_end_gcode", print.config().machine_end_gcode,
+            last_filament >= 0 ? last_filament : 0, &config);
+        if (last_bmcu >= 0) {
+            const size_t start = machine_end.find("M620 S255");
+            const size_t end_command = start == std::string::npos ? std::string::npos : machine_end.find("M621 S255", start);
+            if (start != std::string::npos || machine_end.find("M621 S255") != std::string::npos) {
+                if (start == std::string::npos || end_command == std::string::npos ||
+                    (start > 0 && machine_end[start - 1] != '\n'))
+                    throw Slic3r::RuntimeError("BMCU-EXT: Incomplete native AMS end unload block in printer G-code");
+                const size_t end = machine_end.find('\n', end_command);
+                machine_end.erase(start, end == std::string::npos ? std::string::npos : end - start + 1);
+            }
+        }
+        file.writeln(machine_end);
     }
     file.write(m_writer.update_progress(m_layer_count, m_layer_count, true)); // 100%
     file.write(m_writer.postamble());
@@ -6301,10 +6421,93 @@ GCode::LayerResult GCode::process_layer(
     return result;
 }
 
+bool GCode::bmcu_has_tool(int filament_id) const
+{
+    return m_bmcu_tools.find(filament_id) != m_bmcu_tools.end();
+}
+
+std::string GCode::bmcu_command(int filament_id, bool load, int temperature, double purge_length, double prime_length)
+{
+    const auto item = m_bmcu_tools.find(filament_id);
+    if (item == m_bmcu_tools.end()) return {};
+    if (load && m_bmcu_loaded_tool == filament_id) return {};
+    if (!load && m_bmcu_loaded_tool != filament_id) return {};
+    const auto& tool = item->second;
+    const std::string& macro = load ? tool.load : tool.unload;
+    if (macro.empty() || (load && tool.profile.empty()))
+        throw Slic3r::RuntimeError("BMCU-EXT: Missing saved LOAD/UNLOAD macro or channel profile for T" + std::to_string(filament_id));
+    const std::string lines = bmcu_expand_macro(macro, tool.unit, tool.slot, tool.nozzle,
+        temperature, tool.distance, tool.wait, tool.load_wait, m_bmcu_sequence, purge_length, prime_length);
+    if (load) m_bmcu_loaded_tool = filament_id;
+    else m_bmcu_loaded_tool = -1;
+    return load ? tool.profile + "\n" + lines : lines;
+}
+
+std::string GCode::bmcu_transition(int previous_filament_id, int next_filament_id, int temperature, double purge_length)
+{
+    if (previous_filament_id == next_filament_id &&
+        (m_bmcu_loaded_tool == next_filament_id ||
+            (m_bmcu_loaded_tool < 0 && !bmcu_has_tool(next_filament_id)))) return {};
+    if (!bmcu_has_tool(previous_filament_id) && !bmcu_has_tool(next_filament_id) && m_bmcu_loaded_tool < 0)
+        return {};
+    std::string gcode;
+    const int loaded_bmcu = m_bmcu_loaded_tool;
+    if (loaded_bmcu >= 0 && loaded_bmcu != next_filament_id)
+        gcode += bmcu_command(loaded_bmcu, false,
+            m_config.nozzle_temperature.get_at(get_filament_config_index(loaded_bmcu)));
+    else if (loaded_bmcu < 0 && previous_filament_id >= 0 &&
+             !bmcu_has_tool(previous_filament_id) && bmcu_has_tool(next_filament_id)) {
+        const std::string& end = m_config.machine_end_gcode.value;
+        const size_t start_line = end.find("M620 S255");
+        const size_t stop_line = start_line == std::string::npos ? std::string::npos : end.find("M621 S255", start_line);
+        if (start_line == std::string::npos || stop_line == std::string::npos ||
+            (start_line > 0 && end[start_line - 1] != '\n'))
+            throw Slic3r::RuntimeError("BMCU-EXT: Native AMS unload sequence not found in printer end G-code");
+        const size_t stop = end.find('\n', stop_line);
+        gcode += end.substr(start_line, stop == std::string::npos ? std::string::npos : stop - start_line + 1);
+        if (stop == std::string::npos) gcode += '\n';
+    }
+    if (bmcu_has_tool(next_filament_id)) {
+        double prime_length = 0.0;
+        if (purge_length > 0.0) {
+            const int prior = previous_filament_id >= 0 ? previous_filament_id : next_filament_id;
+            prime_length = std::max(0.0, m_config.retraction_distances_when_cut.get_at(get_filament_config_index(prior)));
+        }
+        gcode += bmcu_command(next_filament_id, true, temperature, purge_length, prime_length);
+    }
+    return gcode;
+}
+
 void GCode::apply_print_config(const PrintConfig &print_config)
 {
     m_writer.apply_print_config(print_config);
     m_config.apply(print_config);
+    m_bmcu_tools.clear();
+    m_bmcu_sequence = 30;
+    m_bmcu_loaded_tool = -1;
+    const auto runtime = nlohmann::json::parse(m_config.bmcu_ext_runtime.value, nullptr, false);
+    if (runtime.is_object() && runtime.contains("tools") && runtime["tools"].is_object()) {
+        for (auto it = runtime["tools"].begin(); it != runtime["tools"].end(); ++it) {
+            int filament = -1;
+            const std::string key = it.key();
+            const auto result = std::from_chars(key.data(), key.data() + key.size(), filament);
+            if (result.ec != std::errc{} || result.ptr != key.data() + key.size() ||
+                filament < 0 || filament > 15 || !it.value().is_object()) continue;
+            const auto& item = it.value();
+            BMCUPrintTool tool;
+            tool.unit = item.value("unit", 0);
+            tool.slot = item.value("slot", 0);
+            tool.nozzle = item.value("nozzle", 0);
+            tool.distance = item.value("distance", 115);
+            tool.wait = item.value("wait", 3);
+            tool.load_wait = item.value("load_wait", 3);
+            tool.load = item.value("load", std::string());
+            tool.unload = item.value("unload", std::string());
+            tool.profile = item.value("profile", std::string());
+            if (tool.unit >= 0 && tool.unit < 4 && tool.slot >= 0 && tool.slot < 4)
+                m_bmcu_tools.emplace(filament, std::move(tool));
+        }
+    }
     m_scaled_resolution = scaled<double>(print_config.resolution.value);
 }
 
@@ -8538,6 +8741,8 @@ void GCode::update_placeholder_parser_with_variant_params()
 std::string GCode::set_extruder(unsigned int new_filament_id, double print_z, bool by_object)
 {
     int new_extruder_id = get_extruder_id(new_filament_id);
+    const int bmcu_previous_filament = m_writer.filament() ? int(m_writer.filament()->id()) : -1;
+    const bool bmcu_incoming = bmcu_has_tool(int(new_filament_id));
     auto group_result = m_print->get_layered_nozzle_group_result();
     if (!m_writer.need_toolchange(new_filament_id) || !group_result)
         return "";
@@ -8560,6 +8765,10 @@ std::string GCode::set_extruder(unsigned int new_filament_id, double print_z, bo
         }
 
         std::string gcode;
+        const int temperature = m_layer_index <= 0
+            ? m_config.nozzle_temperature_initial_layer.get_at(get_filament_config_index(new_filament_id))
+            : m_config.nozzle_temperature.get_at(get_filament_config_index(new_filament_id));
+        gcode += bmcu_transition(bmcu_previous_filament, int(new_filament_id), temperature);
         // Append the filament start G-code.
         const std::string &filament_start_gcode = m_config.filament_start_gcode.get_at(new_filament_id);
         if (! filament_start_gcode.empty()) {
@@ -8582,7 +8791,8 @@ std::string GCode::set_extruder(unsigned int new_filament_id, double print_z, bo
         if (!this->is_BBL_Printer() && m_config.enable_pressure_advance.get_at(new_filament_id))
             gcode += m_writer.set_pressure_advance(m_config.pressure_advance.get_at(new_filament_id));
 
-        gcode += m_writer.toolchange(new_filament_id,new_nozzle_id);
+        const std::string toolchange_command = m_writer.toolchange(new_filament_id,new_nozzle_id);
+        if (!bmcu_incoming) gcode += toolchange_command;
         return gcode;
     }
 
@@ -8816,12 +9026,16 @@ std::string GCode::set_extruder(unsigned int new_filament_id, double print_z, bo
     }
 
     // Process the custom change_filament_gcode.
-    std::string change_filament_gcode = m_config.change_filament_gcode.value;
+    std::string change_filament_gcode = bmcu_incoming ? std::string() : m_config.change_filament_gcode.value;
 
     // Move the lift gcode here which is in the change_filament_gcode originally
     change_filament_gcode = this->retract(false, false, LiftType::SpiralLift, true) + change_filament_gcode;
 
     std::string toolchange_gcode_parsed;
+    if (bmcu_incoming || bmcu_has_tool(bmcu_previous_filament)) {
+        gcode += bmcu_transition(bmcu_previous_filament, int(new_filament_id), new_filament_temp, wipe_length);
+        m_writer.set_current_position_clear(false);
+    }
     if (!change_filament_gcode.empty()) {
         toolchange_gcode_parsed = placeholder_parser_process("change_filament_gcode", change_filament_gcode, new_filament_id, &dyn_config);
         check_add_eol(toolchange_gcode_parsed);
@@ -8852,7 +9066,7 @@ std::string GCode::set_extruder(unsigned int new_filament_id, double print_z, bo
     //BBS: don't add T[next extruder] if there is no T cmd on filament change
      //We inform the writer about what is happening, but we may not use the resulting gcode.
     std::string toolchange_command = m_writer.toolchange(new_filament_id,new_nozzle_id);
-    if (!custom_gcode_changes_tool(toolchange_gcode_parsed, m_writer.toolchange_prefix(), new_filament_id))
+    if (!bmcu_incoming && !custom_gcode_changes_tool(toolchange_gcode_parsed, m_writer.toolchange_prefix(), new_filament_id))
         gcode += toolchange_command;
     else {
         // user provided his own toolchange gcode, no need to do anything

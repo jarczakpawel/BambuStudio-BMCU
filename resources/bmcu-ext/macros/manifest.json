@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "models": [
+    {
+      "model_id": "N1",
+      "model": "A1 mini",
+      "file": "A1-mini.json",
+      "revision": 6,
+      "status": "prepared",
+      "sha256": "3e5540b46f1d1a3ce3d49733b7ef507893f2fee1645cf10a636b1abee7f46645"
+    },
+    {
+      "model_id": "N2S",
+      "model": "A1",
+      "file": "A1.json",
+      "revision": 6,
+      "status": "prepared",
+      "sha256": "c459fcf347431298196f1b0219648c2b9cb1250233b232f3cae46eb21aaf8d47"
+    },
+    {
+      "model_id": "C11",
+      "model": "P1P",
+      "file": "P1P.json",
+      "revision": 7,
+      "status": "prepared",
+      "sha256": "9afe212cfc98604ea20e97cdec42c397a4ef5a102833575779e3209cdbc039a3"
+    },
+    {
+      "model_id": "C12",
+      "model": "P1S",
+      "file": "P1S.json",
+      "revision": 7,
+      "status": "prepared",
+      "sha256": "9876d32b1b3f97f3ff2723287ee7026a6443cd2a98ab3ec912edfe0af15c4a3b"
+    },
+    {
+      "model_id": "BL-P002",
+      "model": "X1",
+      "file": "X1.json",
+      "revision": 7,
+      "status": "prepared",
+      "sha256": "84bf35a8b4568708726d6ccab2d33de100f1429fd7450c424f43bfe26664dd9e"
+    },
+    {
+      "model_id": "BL-P001",
+      "model": "X1 Carbon",
+      "file": "X1-Carbon.json",
+      "revision": 7,
+      "status": "prepared",
+      "sha256": "62ebee862b79d5a4bc321fe649d18c8525ddd92ebd3bfed5b6908068c2a6d096"
+    },
+    {
+      "model_id": "C13",
+      "model": "X1E",
+      "file": "X1E.json",
+      "revision": 7,
+      "status": "prepared",
+      "sha256": "349c8491a981c6d3c245bf2b1f346090355c4fd9685759308bcc7bfa70d9831f"
+    }
+  ]
+}

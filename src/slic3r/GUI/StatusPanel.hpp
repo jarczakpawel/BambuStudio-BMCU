@@ -588,6 +588,7 @@ protected:
     Button*         m_filament_hotend_html_dlg_btn{ nullptr };
 
     AMSControl*     m_ams_control;
+    wxStaticText*   m_bmcu_channels{ nullptr };
     StaticBox*      m_ams_control_box;
 #if BBL_ENABLE_AMS_CONTROL_WEB
     SwitchBoard*    m_ams_control_web_switch{ nullptr };

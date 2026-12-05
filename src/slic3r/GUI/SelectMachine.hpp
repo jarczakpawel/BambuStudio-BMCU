@@ -470,6 +470,7 @@ protected:
     wxBoxSizer*                         m_filament_panel_right_sizer;
     wxBoxSizer*                         m_sizer_filament_2extruder;
 
+    wxStaticText*                       m_bmcu_mapping_summary{ nullptr };
     wxGridSizer*                        m_sizer_ams_mapping{ nullptr };
     wxGridSizer*                        m_sizer_ams_mapping_left{ nullptr };
     wxGridSizer*                        m_sizer_ams_mapping_right{ nullptr };
@@ -495,6 +496,7 @@ public:
     void sending_mode();
     void finish_mode();
 	void sync_ams_mapping_result(const std::vector<FilamentInfo>& result);
+    void sync_bmcu_print_mapping();
     void prepare(int print_plate_idx);
     void show_status(PrintDialogStatus status,
                      std::vector<wxString> params = std::vector<wxString>(),

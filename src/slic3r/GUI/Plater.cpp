@@ -1,4 +1,5 @@
 #include "Plater.hpp"
+#include "BMCUSettingsPanel.hpp"
 #include "libslic3r/PerfTrace.hpp"
 #include "DeviceCore/DevNozzleRack.h"
 #include "slic3r/GUI/DeviceCore/DevExtruderSystem.h"
@@ -5193,6 +5194,71 @@ void Sidebar::init_filament_combo(PlaterPresetComboBox **combo, const int filame
     });
     combobox->edit_btn = edit_btn;
 
+    auto* ext_btn = new wxButton(filament_item, wxID_ANY, "EXT", wxDefaultPosition,
+        wxSize(FromDIP(46), FromDIP(26)));
+    ext_btn->SetToolTip(_L("Assign this project filament to a BMCU-EXT channel"));
+    ext_btn->Hide();
+    edit_btn->Bind(wxEVT_UPDATE_UI, [ext_btn, combobox](wxUpdateUIEvent& evt) {
+        const int tool = combobox->get_filament_idx();
+        const auto channels = BMCUSettingsPanel::AvailableChannels();
+        const auto current = std::find_if(channels.begin(), channels.end(), [tool](const auto& channel) {
+            return channel.tool == tool;
+        });
+        const bool show = wxGetApp().getDeviceManager() && wxGetApp().getAgent() &&
+            !channels.empty() && tool >= 0;
+        if (ext_btn->IsShown() != show) {
+            ext_btn->Show(show);
+            ext_btn->GetParent()->Layout();
+        }
+        const wxString label = current == channels.end()
+            ? wxString("EXT") : wxString::Format("%c/%d", 'A' + current->unit, current->slot + 1);
+        if (ext_btn->GetLabel() != label) ext_btn->SetLabel(label);
+        evt.Skip();
+    });
+    ext_btn->Bind(wxEVT_BUTTON, [this, combobox](wxCommandEvent&) {
+        const int tool = combobox->get_filament_idx();
+        const auto channels = BMCUSettingsPanel::AvailableChannels();
+        if (tool < 0 || channels.empty()) return;
+        auto* manager = wxGetApp().getDeviceManager();
+        const auto* device = manager ? manager->get_selected_machine() : nullptr;
+        const bool dual_nozzle = device && device->GetExtderSystem() &&
+            device->GetExtderSystem()->GetTotalExtderCount() > 1;
+        const auto* plate = wxGetApp().plater()->get_partplate_list().get_curr_plate();
+        const auto* bundle = wxGetApp().preset_bundle;
+        const int physical_nozzle = dual_nozzle && plate && bundle
+            ? plate->get_physical_extruder_by_filament_id(bundle->full_config(), tool + 1) : -1;
+        wxMenu menu;
+        auto* none = menu.AppendRadioItem(wxID_ANY, _L("Not assigned"));
+        menu.Bind(wxEVT_MENU, [tool](wxCommandEvent&) {
+            BMCUSettingsPanel::AssignProjectFilament(tool, -1, -1);
+        }, none->GetId());
+        bool assigned = false;
+        for (const auto& channel : channels) {
+            wxString label = wxString::Format("BMCU-EXT-%c / %d - ", 'A' + channel.unit, channel.slot + 1) +
+                wxString::FromUTF8(channel.material) + " " + wxString::FromUTF8(channel.color);
+            if (channel.nozzle > 0)
+                label += " - " + (channel.nozzle == 1 ? _L("Left nozzle") : _L("Right nozzle"));
+            if (channel.tool >= 0)
+                label += wxString::Format(" (T%d)", channel.tool);
+            auto* item = menu.AppendRadioItem(wxID_ANY, label);
+            item->Enable((channel.tool < 0 || channel.tool == tool) &&
+                (!dual_nozzle || (physical_nozzle >= 0 && physical_nozzle <= 1 &&
+                    channel.nozzle == (physical_nozzle == 1 ? 1 : 2))));
+            if (channel.tool == tool) {
+                item->Check(true);
+                assigned = true;
+            }
+            menu.Bind(wxEVT_MENU, [tool, channel](wxCommandEvent&) {
+                if (!BMCUSettingsPanel::AssignProjectFilament(tool, channel.unit, channel.slot) &&
+                    wxGetApp().plater())
+                    wxGetApp().plater()->get_notification_manager()->push_plater_warning_notification(
+                        _L("Cannot assign this filament to the selected BMCU-EXT channel.").ToStdString());
+            }, item->GetId());
+        }
+        if (!assigned) none->Check(true);
+        PopupMenu(&menu);
+    });
+    combo_and_btn_sizer->Add(ext_btn, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, FromDIP(2));
     combo_and_btn_sizer->Add(edit_btn, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, FromDIP(4));
 
     combo_and_btn_sizer->Add(FromDIP(16), 0, 0, 0, 0);
@@ -15561,7 +15627,7 @@ static DynamicPrintConfig build_plate_apply_config(PresetBundle* preset_bundle, 
     bool has_multi_nozzle = ext_max_nozzle && std::any_of(ext_max_nozzle->values.begin(), ext_max_nozzle->values.end(), [](int v) { return v > 1; });
     bool multi_extruder = preset_bundle->get_printer_extruder_count() > 1;
     if (!multi_extruder && !has_multi_nozzle)
-        return preset_bundle->full_config(false);
+        return BMCUSettingsPanel::SlicingConfig(preset_bundle->full_config(false));
 
     std::vector<int> f_maps = plate->get_real_filament_maps(preset_bundle->project_config);
     std::vector<int> f_volume_maps = resolve_filament_volume_maps_for_apply(preset_bundle, plate, f_maps);
@@ -15577,7 +15643,7 @@ static DynamicPrintConfig build_plate_apply_config(PresetBundle* preset_bundle, 
         if (!plate_nozzle_maps.empty())
             apply_config.option<ConfigOptionInts>("filament_nozzle_map", true)->values = plate_nozzle_maps;
     }
-    return apply_config;
+    return BMCUSettingsPanel::SlicingConfig(std::move(apply_config));
 }
 
 // Update background processing thread from the current config and Model.
@@ -15625,11 +15691,11 @@ unsigned int Plater::priv::update_background_process(bool force_validation, bool
         if (!plate_nozzle_maps.empty()) {
             apply_config.option<ConfigOptionInts>("filament_nozzle_map", true)->values = plate_nozzle_maps;
         }
-        invalidated = background_process.apply(this->model, apply_config);
+        invalidated = background_process.apply(this->model, BMCUSettingsPanel::SlicingConfig(std::move(apply_config)));
         background_process.fff_print()->set_extruder_filament_info(get_extruder_filament_info());
     }
     else
-        invalidated = background_process.apply(this->model, preset_bundle->full_config(false));
+        invalidated = background_process.apply(this->model, BMCUSettingsPanel::SlicingConfig(preset_bundle->full_config(false)));
 
     background_process.fff_print()->set_nozzle_loaded_filament_info(nozzle_loaded_filament_info);
 

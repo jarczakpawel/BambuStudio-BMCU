@@ -56,6 +56,7 @@ namespace Slic3r {
 namespace GUI {
 
 class MediaFilePanel;
+class BMCUSettingsPanel;
 class DeviceWebHost;
 
 class AddMachinePanel : public wxPanel
@@ -83,6 +84,7 @@ private:
 
     AddMachinePanel*    m_status_add_machine_panel{ nullptr };
     StatusPanel*        m_status_info_panel{ nullptr };
+    BMCUSettingsPanel* m_bmcu_panel{ nullptr };
     MediaFilePanel*     m_media_file_panel{ nullptr };
     UpgradePanel*       m_upgrade_panel{ nullptr };
     HMSPanel*           m_hms_panel{ nullptr };
@@ -134,6 +136,7 @@ public:
         PT_MEDIA,
         PT_UPDATE,
         PT_HMS,
+        PT_BMCU,
         PT_DEBUG,
         PT_MAX_NUM
     };

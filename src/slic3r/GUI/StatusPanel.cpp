@@ -1,4 +1,5 @@
 #include "StatusPanel.hpp"
+#include "BMCUSettingsPanel.hpp"
 
 #include <algorithm>
 
@@ -3294,6 +3295,9 @@ StaticBox *StatusBasePanel::create_ams_group(wxWindow *parent)
 
     auto sizer_box = new wxBoxSizer(wxVERTICAL);
     sizer_box->Add(m_ams_control, 0, wxALIGN_CENTER_HORIZONTAL | wxALL, FromDIP(3));
+    m_bmcu_channels = new wxStaticText(m_ams_control_box, wxID_ANY, wxEmptyString);
+    sizer_box->Add(m_bmcu_channels, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, FromDIP(12));
+    m_bmcu_channels->Hide();
 
     m_ams_control_box->SetBackgroundColour(*wxWHITE);
     m_ams_control_box->SetSizer(sizer_box);
@@ -4331,6 +4335,32 @@ void StatusPanel::update(MachineObject *obj)
 
     update_calib_history(obj);
     update_ams(obj);
+    if (m_bmcu_channels) {
+        wxString label;
+        for (int unit = 0; unit < 4; ++unit) {
+            wxString slots;
+            for (const auto& channel : BMCUSettingsPanel::AvailableChannels()) {
+                if (channel.unit != unit || channel.tool < 0) continue;
+                if (!slots.empty()) slots += ", ";
+                slots += wxString::Format("%d (T%d)", channel.slot + 1, channel.tool);
+            }
+            if (slots.empty()) continue;
+            if (!label.empty()) label += "\n";
+            label += wxString::Format("BMCU-EXT-%c: ", 'A' + unit) + slots;
+        }
+        if (!label.empty()) label += "\n" + _L("Active channel unavailable (one-way)");
+        bool changed = false;
+        if (m_bmcu_channels->GetLabel() != label) {
+            m_bmcu_channels->SetLabel(label);
+            m_bmcu_channels->Wrap(FromDIP(550));
+            changed = true;
+        }
+        if (m_bmcu_channels->IsShown() != !label.empty()) {
+            m_bmcu_channels->Show(!label.empty());
+            changed = true;
+        }
+        if (changed) m_ams_control_box->Layout();
+    }
     update_cali(obj);
 
     update_rack(obj);
