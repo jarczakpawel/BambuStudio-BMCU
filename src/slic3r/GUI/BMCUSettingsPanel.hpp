@@ -89,9 +89,9 @@ private:
     std::array<wxStaticText*, 4> m_unit_nozzle_label{};
     std::array<wxSpinCtrl*, 4> m_retract_mm{};
     std::array<wxSpinCtrl*, 4> m_retract_wait{};
-    std::array<wxSpinCtrl*, 4> m_load_wait{};
     wxChoice* m_test_unit = nullptr;
     wxChoice* m_stage1_channel = nullptr;
+    wxChoice* m_stage2_first = nullptr;
     wxChoice* m_stage2_second = nullptr;
     wxButton* m_stage1_test = nullptr;
     wxButton* m_stage2_test = nullptr;
