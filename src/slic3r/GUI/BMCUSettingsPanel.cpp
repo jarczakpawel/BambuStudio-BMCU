@@ -84,7 +84,7 @@ bool active_bmcu_ext_printer(BMCUExtPrinter& result)
         return false;
     const std::string section = "bmcu_" + result.serial;
     for (int unit = 0; unit < 4; ++unit)
-        if (cfg->get_bool(section, "enabled_" + std::to_string(unit)))
+        if ((cfg->get(section, "enabled_" + std::to_string(unit)) == "1"))
             result.enabled.push_back(unit);
     return true;
 }
@@ -1306,8 +1306,8 @@ void BMCUSettingsPanel::Load()
     const bool corexy = device && device->get_dev_id() == m_serial &&
         bmcu_test_corexy(device->printer_type);
     for (int unit = 0; unit < 4; ++unit) {
-        m_units[unit]->SetValue(cfg && !m_serial.empty() && cfg->get_bool(section, "enabled_" + std::to_string(unit)));
-        m_split[unit]->SetValue(cfg && !m_serial.empty() && cfg->get_bool(section, "split_" + std::to_string(unit)));
+        m_units[unit]->SetValue(cfg && !m_serial.empty() && (cfg->get(section, "enabled_" + std::to_string(unit)) == "1"));
+        m_split[unit]->SetValue(cfg && !m_serial.empty() && (cfg->get(section, "split_" + std::to_string(unit)) == "1"));
         m_unit_nozzle[unit]->SetSelection(bmcu_unit_nozzle(m_serial, unit));
         const auto unload = GetUnloadSettings(m_serial, unit);
         m_retract_mm[unit]->SetValue(unload.distance_mm);
@@ -2016,7 +2016,7 @@ bool BMCUSettingsPanel::MatchesNativeAms(int tool)
     if (type.empty() || !color.IsOk()) return false;
     for (const auto& entry : device->GetFilaSystem()->GetAmsList()) {
         const auto* ams = entry.second;
-        if (!ams || !ams->IsExist() || ams->GetAmsType() == DevAms::EXT_SPOOL) continue;
+        if (!ams || !ams->IsExist() || ams->GetAmsType() == DevAmsType::EXT_SPOOL) continue;
         for (const auto& slot : ams->GetTrays()) {
             const auto* tray = slot.second;
             if (!tray || !tray->is_exists || !tray->is_tray_info_ready()) continue;
@@ -2073,7 +2073,7 @@ bool BMCUSettingsPanel::PreparePrint(int unit, int slot, std::string& error)
     }
     const std::string section = "bmcu_" + printer.serial;
     if (std::any_of(printer.enabled.begin(), printer.enabled.end(), [&](int enabled_unit) {
-        return cfg->get_bool(section, "split_" + std::to_string(enabled_unit));
+        return cfg->get(section, "split_" + std::to_string(enabled_unit)) == "1";
     })) {
         error = _L("BMCU-EXT Split cannot be safely activated: M1004 S4 F0-F3 also controls extension fans. Disable Split until a separate verified control command and compatible firmware are available.").ToStdString();
         return false;

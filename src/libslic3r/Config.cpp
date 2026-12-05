@@ -1584,6 +1584,15 @@ ConfigSubstitutions ConfigBase::load_from_gcode_file(const std::string &file, Fo
 //BBS: add json support
 void ConfigBase::save_to_json(const std::string &file, const std::string &name, const std::string &from, const std::string &version) const
 {
+    boost::nowide::ofstream c;
+    c.open(file, std::ios::out | std::ios::trunc);
+    save_to_json(c, name, from, version);
+    c.close();
+    BOOST_LOG_TRIVIAL(info) << boost::format("saved config to %1%\n") % PathSanitizer::sanitize(file);
+}
+
+void ConfigBase::save_to_json(std::ostream &out, const std::string &name, const std::string &from, const std::string &version) const
+{
     json j;
     //record the headers
     j[BBL_JSON_KEY_VERSION] = version;
@@ -1629,12 +1638,7 @@ void ConfigBase::save_to_json(const std::string &file, const std::string &name, 
         }
     }
 
-    boost::nowide::ofstream c;
-    c.open(file, std::ios::out | std::ios::trunc);
-    c << std::setw(4) << j << std::endl;
-    c.close();
-
-    BOOST_LOG_TRIVIAL(info) << boost::format("saved config to %1%\n") % PathSanitizer::sanitize(file);
+    out << std::setw(4) << j << std::endl;
 }
 
 void ConfigBase::save(const std::string &file) const
